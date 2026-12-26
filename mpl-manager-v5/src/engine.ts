@@ -72,15 +72,19 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
   if(slots.includes(min)){const x=duel(min);if(towers[1-x]>3)breakTurret(x)}
   min++;
  }
- // Penyerang ditentukan dari keadaan game saat itu (kekuatan, gold, kill), jadi comeback tetap bisa terjadi.
- // War terakhir dimenangkan tim yang turretnya lebih banyak; kalau sama, baru diadu.
- const w=towers[0]===towers[1]?duel(siegeStart):towers[0]>towers[1]?0:1,e=1-w;let l=Math.floor(rnd()*3);
+ // Comeback: tim yang tertinggal (turret, lalu kill) masih bisa memenangkan war terakhir.
+ // Manajer manusia (side 0) 60%, bot 20%.
+ const behind=towers[0]!==towers[1]?(towers[0]<towers[1]?0:1):kills[0]!==kills[1]?(kills[0]<kills[1]?0:1):-1;
+ const turned=behind>=0&&rnd()<((a as any).human&&behind===0?.6:.2);
+ const w=behind<0?duel(siegeStart):turned?behind:1-behind,e=1-w;let l=Math.floor(rnd()*3);min=siegeStart;
  kills[w]+=3;kills[e]+=Math.floor(rnd()*2);gold[w]+=2;
  const star=lineup(w)[Math.floor(rnd()*5)];score[star.name]=(score[star.name]||0)+3;
  if(w===0){if(has('kill'))kills[0]+=5;if(has('farm')){gold[0]+=3;duration+=3}if(has('base'))duration=Math.max(siegeStart+3,duration-3)}
- add(w,'fight',`WAR PENENTUAN! ${T[w].name} memenangkan team fight dan mulai mengepung ${lanes[l]} lane`,l);
+ add(w,'fight',`WAR PENENTUAN! ${T[w].name} memenangkan team fight dan mulai mengepung ${lanes[l]} lane`,l,turned?{streak:'EPIC COMEBACK'}:{});
+ const five=(s:number)=>[0,1,2,3,4].map(r=>s*5+r);
  const left=towers[e],span=duration-1-siegeStart;
- for(let k=0;k<left;k++){min=siegeStart+1+Math.floor(k*span/left);l=breakTurret(w)}
+ for(let k=0;k<left;k++){min=siegeStart+1+Math.floor(k*span/left);if(k%3===0)add(e,'farm',`${T[e].name} respawn, membersihkan wave dan bertahan di depan turret`,l,{who:[...five(e),...five(w)]});
+  const n=events.length;l=breakTurret(w);if(events.length>n)events[n].who=[...five(w),e*5+2,e*5+4]}
  min=duration;
  add(w,'base',`${T[w].name} menghancurkan base lawan di menit ${duration}!`,l);
  return {winner:w,events,mvp:[...lineup(w)].sort((x,y)=>(score[y.name]||0)-(score[x.name]||0))[0].name,pts:score};
