@@ -2,11 +2,11 @@ import {useState} from 'react';
 import Match from './Match';
 import Chat from './Chat';
 import {draft} from './Watch';
-import {simulateBO3,Result} from './engine';
+import {simulateBO3,needFor,Result} from './engine';
 import {HEROES,MAPS,Team} from './data';
 // Tonton laga playoff liga saat tim kita tidak bermain. Hasilnya dipakai di bagan.
 export default function PlayoffWatch({label,pairs,onDone,onExit}:{label:string;pairs:Team[][];onDone:(r:Result[])=>void;onExit:()=>void}){
- const [list]=useState(()=>pairs.map(([a,b])=>{const d=draft();return {a,b,d,r:simulateBO3(a,b,d.picks),map:MAPS[Math.floor(Math.random()*MAPS.length)].id}}));
+ const [list]=useState(()=>pairs.map(([a,b])=>{const d=draft();return {a,b,d,r:simulateBO3(a,b,d.picks,[0,0],Math.random,needFor(label)),map:MAPS[Math.floor(Math.random()*MAPS.length)].id}}));
  const [i,setI]=useState(0),[on,setOn]=useState(false),m=list[i],two=[m.a,m.b];
  const next=()=>{setOn(false);if(i+1<list.length)setI(i+1);else onDone(list.map(x=>x.r))};
  return <><p className="font-bold text-amber-300 my-2">Playoff: {label}, laga {i+1} dari {list.length}</p>
