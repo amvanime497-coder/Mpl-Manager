@@ -1,7 +1,7 @@
 import PlayoffWatch from './PlayoffWatch';
 import {useState,useRef,useEffect} from 'react';
-import {LEAGUES,HEROES,ROLES,CLASSES,MAPS,makeTeams,ovr,Team} from './data';
-import {weeks,simulate,simulateBO3,fixtures,standings,autoPick,counters,TACTICS,Game,Result} from './engine';
+import {LEAGUES,HEROES,ROLES,CLASSES,MAPS,ACTIVE_MAP,makeTeams,ovr,Team} from './data';
+import {weeks,simulate,simulateBO3,SERIES,needFor,fixtures,standings,autoPick,counters,TACTICS,Game,Result} from './engine';
 import Squad from './Squad';
 import Diskusi from './Diskusi';
 import Analisis,{tacticOf,WIN_CHANCE} from './Analisis';
@@ -51,6 +51,7 @@ export default function App(){
  const Row=(p:{l:React.ReactNode;r?:React.ReactNode;on?:()=>void;sel?:boolean;off?:boolean})=>p.on?<button disabled={p.off} className={'row '+(p.sel?'sel':'')} onClick={p.on}><span>{p.l}</span><span>{p.r}</span></button>:<div className={'row '+(p.sel?'sel':'')}><span>{p.l}</span><span>{p.r}</span></div>;
  let body:React.ReactNode;const W=c?weeks(c.teams.length):0;
  const fx=c?fixtures(c.week,c.games,c.teams.length):[],mine=c?fx.find(f=>f.includes(c.me)):undefined,opp=c&&mine?mine.find(x=>x!==c.me)!:-1;
+ SERIES.need=c&&!scrim&&c.week>=W?needFor(stages(c.teams.length)[c.week-W]):2;
  function playWeek(user?:Result,base?:Career,pre?:Result[]){const x=base??c!;const games=[...x.games],news=[...x.news];let {money,fans}=x;let ligaLog:any[]=(x as any).ligaLog??[];let rep=x.rep;let pendingSocial=!!x.pendingSocial,apologyDue=!!x.apologyDue;let won:boolean|null=null;let stats:Stats=x.stats??{};const rs:Result[]=[];
   fx.forEach((f,fi)=>{const isMine=f===mine;const [a,b]=isMine?[x.me,opp]:f;const r=isMine?user!:pre?.[fi]??simulateBO3(x.teams[a],x.teams[b]);
    rs.push(r);stats=record(stats,[x.teams[a],x.teams[b]],r.pts??{},r.mvp);const last=r.events[r.events.length-1];games.push({week:x.week,a,b,winner:r.winner?b:a,score:r.gameScores?.reduce((acc,g)=>[acc[0]+g[0],acc[1]+g[1]],[0,0])??last.kills});
@@ -105,8 +106,8 @@ export default function App(){
     onStart={(p,t,boost)=>{const hp=series.length?huddle.current:null;let extra=0,note='';if(hp){const ok=[!p[0].includes(hp.weak)&&(hp.alt<0||p[0].includes(hp.alt)),!p[1].includes(hp.threat),t===hp.tactic];extra=ok.reduce((v,o)=>v+(o?.8:-.5),0);note='Rencana ruang ganti: '+['ganti hero','tutup ancaman','taktik'].map((n,i)=>`${n} ${ok[i]?'dijalankan':'diabaikan'}`).join(', ')+'. '}const seed=1+Math.floor(Math.random()*2e9);sim.current={args:[{...team,bonus:(team.bonus??0)+boost+extra,plan:hp?.plan,orders:hp?.orders,human:true} as Team,o,p,[t,tacticOf(o.name)]],seed,changes:[]};
      // Tentukan dulu siapa yang menang (60:40), lalu cari jalannya pertandingan yang sesuai.
      // Jawaban ruang ganti menggeser peluang 3% per jawaban.
-     let g=simulate(...sim.current.args,seeded(seed));if(note)g.events[0].text=note+g.events[0].text;const all=[...series,g];setSeries(all);
-     setMatch({tac:[t,tacticOf(o.name)],names:[team.name,o.name],heroes:p.flat().map(h=>HEROES[h].name),r:{...g,pts:sumPts(all),events:g.events.map(e=>({...e,game:all.length})),gameScores:all.map(x=>[x.winner===0?1:0,x.winner===1?1:0])}});setPage('match')}}/></>}
+     ACTIVE_MAP.id=mapId;let g=simulate(...sim.current.args,seeded(seed));if(note)g.events[0].text=note+g.events[0].text;const all=[...series,g];setSeries(all);
+     setMatch({tac:[t,tacticOf(o.name)],names:[team.name,o.name],heroes:p.flat().map(h=>HEROES[h].name),r:{...g,need:SERIES.need,pts:sumPts(all),events:g.events.map(e=>({...e,game:all.length})),gameScores:all.map(x=>[x.winner===0?1:0,x.winner===1?1:0])}});setPage('match')}}/></>}
   const next=()=>{if(!scrim&&[0,1].every(k=>series.filter(g=>g.winner===k).length<2)){setPage('draft');return}
     if(scrim){const wins=series.filter(g=>g.winner===0).length,win=wins>=1,d=win?6:0;
      const line=`${win?'Menang':'Kalah'} vs ${scrim.name}, kill ${series[0].events[series[0].events.length-1].kills.join('-')}${win?'. Moral starter +6':''}`;
@@ -118,9 +119,9 @@ export default function App(){
      const won=finished(done)&&done.played[6].w===done.me;saveTour(done);setMatch(null);
      if(won){setChamp({step:0,title:done.name,mvp:series[series.length-1].mvp});setPage('champ')}else setPage('home');return}
     setTalkStep(0);setTalkScore(0);setTalkFans(0);setPage('talk')};
-  if(page==='match'&&match)body=<Match result={match.r} names={match.names} heroes={match.heroes} tac={match.tac} players={[team.players.slice(0,5).map(p=>p.name),foe!.players.slice(0,5).map(p=>p.name)]} mapId={mapId} onTactic={scrim?(t,min)=>{const s=sim.current!;s.changes=[...s.changes.filter(x=>x.min<min),{min,t}];const g=simulate(...s.args,seeded(s.seed),s.changes),all=[...series.slice(0,-1),g];setSeries(all);
-     setMatch({...match,r:{...g,events:g.events.map(e=>({...e,game:all.length})),pts:sumPts(all),gameScores:all.map(x=>[x.winner===0?1:0,x.winner===1?1:0])}})}:undefined} onDone={()=>{if(scrim||[0,1].some(k=>series.filter(g=>g.winner===k).length>=2)){huddle.current=null;next()}else setPage('huddle')}}/>;
-  if(page==='playoff'&&c&&!mine&&fx.length){const list=stages(c.teams.length),k=c.week-W;body=<PlayoffWatch key={c.week} label={list[k]} pairs={fx.map(f=>f.map(i=>c.teams[i]))} onExit={()=>setPage('home')} onDone={rs=>{playWeek(undefined,undefined,rs);if(k===list.length-1){const champ=c.teams[fx[0][rs[0].winner]].name;setCup({title:'MPL',team:champ})}setPage('home')}}/>}
+  if(page==='match'&&match)body=<Match result={match.r} names={match.names} heroes={match.heroes} tac={match.tac} players={[team.players.slice(0,5).map(p=>p.name),foe!.players.slice(0,5).map(p=>p.name)]} mapId={mapId} onTactic={scrim?(t,min)=>{const s=sim.current!;s.changes=[...s.changes.filter(x=>x.min<min),{min,t}];ACTIVE_MAP.id=mapId;const g=simulate(...s.args,seeded(s.seed),s.changes),all=[...series.slice(0,-1),g];setSeries(all);
+     setMatch({...match,r:{...g,need:SERIES.need,events:g.events.map(e=>({...e,game:all.length})),pts:sumPts(all),gameScores:all.map(x=>[x.winner===0?1:0,x.winner===1?1:0])}})}:undefined} onDone={()=>{if(scrim||[0,1].some(k=>series.filter(g=>g.winner===k).length>=SERIES.need)){huddle.current=null;next()}else{if(SERIES.need>2)setMapId(m=>(m+1)%4);setPage('huddle')}}}/>;
+  if(page==='playoff'&&c&&!mine&&fx.length){const list=stages(c.teams.length),k=c.week-W;body=<PlayoffWatch key={c.week} label={list[k]} pairs={fx.map(f=>f.map(i=>c.teams[i]))} onExit={()=>setPage('home')} onDone={rs=>{playWeek(undefined,undefined,rs);if(k===list.length-1){const champ=c.teams[fx[0][rs[0].winner]].name;setCup({title:'MRL',team:champ})}setPage('home')}}/>}
   if(page==='watch'&&tour&&!finished(tour)&&!ourDay)body=<Watch key={day} title={tour.name} label={`Hari ${day+1}, ${ROUND(day)}`} teams={pair(tour,day).map(i=>tour.teams[i])} onExit={()=>setPage('home')} onDone={games=>{saveTour(advance(tour,games));setPage('home')}}/>;
   if(page==='daftar'&&c.off)body=<Offseason c={c} save={save} onBack={()=>setPage('home')}/>;
   if(page==='champ'){
