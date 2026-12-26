@@ -1,19 +1,29 @@
+import {paint} from './art';
+import {HEROES} from './data';
 import {useEffect,useRef,useState} from 'react';
 import Phaser from 'phaser';
 import {Result,Ev,TACTICS} from './engine';
 import {Avatar,Crest} from './ui';
 import {MAPS} from './data';
 import {sfx,say,stopVoice,isMuted,setMuted} from './sound';
-const BLUE=[36,324],RED=[324,36],COL=[0x45c4ff,0xff5468];
+const BLUE=[54,306],RED=[306,54],COL=[0x45c4ff,0xff5468];
 // Tiga lane sama di semua map; yang berbeda tema, lekuk sungai, dan posisi sarang.
 const LANES=[[BLUE,[40,40],RED],[BLUE,[180,180],RED],[BLUE,[320,320],RED]];
 const THEMES=[
- {bg:0x14342a,leaf:[0x1f4d36,0x2c6440,0x4d8a43],road:0xb09b6d,edge:0x55492f,water:0x2f8fb8,bend:0,turtle:[255,255],lord:[105,105]},
- {bg:0x51452a,leaf:[0x6d7134,0x89914a,0xa6a45b],road:0xcbb77c,edge:0x6c5938,water:0x4b9b9b,bend:22,turtle:[105,105],lord:[255,255]},
- {bg:0x14342a,leaf:[0x1f4d36,0x2c6440,0x4d8a43],road:0xb09b6d,edge:0x55492f,water:0x2f8fb8,bend:-22,turtle:[255,255],lord:[105,105]}];
+ {bg:0x8a5a36,leaf:[0x6b4a2a,0x8c7a25,0xb09a30],road:0xd6a96e,edge:0x4e2d20,water:0xe85d1f,bend:0,turtle:[255,255],lord:[105,105]},
+ {bg:0xaebdd6,leaf:[0x8fa3c4,0xd4deee,0xffffff],road:0xece2c4,edge:0x6775a3,water:0x66bdf0,bend:22,turtle:[105,105],lord:[255,255]},
+ {bg:0x14342a,leaf:[0x1f5d3a,0x2f9058,0x48c988],road:0x84a08a,edge:0x17302f,water:0x3a5aa8,bend:-22,turtle:[255,255],lord:[105,105]},
+ {bg:0x4a6b66,leaf:[0x8a4a48,0xc2584e,0xe96a5c],road:0xbfbca6,edge:0x2b4a55,water:0x1a7489,bend:12,turtle:[255,255],lord:[105,105]}];
 // Posisi camp sisi biru; sisi merah dicerminkan terhadap titik tengah.
 const CAMPS:[number,number,string,number][]=[[80,175,'Purple Buff',0x9866ff],[78,235,'Fire Beetle',0xffa23a],[132,170,'Lithowanderer',0x4dffd2],[185,282,'Red Buff',0xff4b3e],[245,295,'Lava Golem',0xc98b5a],[125,285,'Scaled Lizard',0x79d65c],[58,118,'Crab',0xffc857]];
 const campPos=(i:number,side:number)=>side?[360-CAMPS[i][0],360-CAMPS[i][1]]:[CAMPS[i][0],CAMPS[i][1]];
+const BUSH=[[66,150],[150,66],[210,294],[294,210],[140,185],[220,175],[100,240],[240,100],[60,220],[220,60],[300,140],[140,300],[110,170],[250,190]];
+const K=360/1932;
+// Koordinat diambil dari gambar map (skala 1932 px).
+const TURRETS=[[[257,1159],[240,768],[256,431],[496,1438],[664,1268],[838,1094],[772,1674],[1163,1692],[1500,1675]],[[271,1231],[267,903],[311,604],[535,1411],[717,1235],[861,1078],[701,1661],[1028,1665],[1328,1620]],[[240,1062],[288,705],[230,442],[468,1465],[630,1301],[822,1110],[766,1693],[1053,1644],[1441,1699]],[[305,1140],[244,888],[250,585],[549,1438],[731,1268],[869,1094],[792,1627],[1044,1688],[1347,1682]]];
+const ROAD_TOP=[[[240,1150],[240,770],[260,430],[400,260],[770,240],[1160,255]],[[270,1230],[267,903],[311,604],[604,312],[903,268],[1231,270]],[[240,1062],[288,705],[230,442],[300,310],[491,232],[879,290],[1165,240]],[[305,1140],[244,888],[250,585],[340,370],[584,250],[888,244],[1140,305]]],ROAD_BOT=[[[770,1672],[1165,1690],[1500,1672],[1630,1630],[1672,1500],[1692,1163],[1674,772]],[[701,1662],[1028,1665],[1328,1620],[1620,1328],[1665,1028],[1661,700]],[[766,1693],[1053,1644],[1441,1699],[1610,1630],[1701,1490],[1644,1227],[1692,870]],[[792,1627],[1044,1688],[1347,1682],[1570,1570],[1681,1347],[1688,1044],[1627,792]]];
+const CAMP_AT=[[[480,827],[653,1018],[462,1140],[966,1470],[792,1279],[1245,1522],[680,760]],[[619,1018],[462,862],[479,1210],[914,1349],[723,1488],[1140,1523],[760,760]],[[480,966],[671,1053],[462,1262],[1019,1436],[845,1245],[758,1523],[700,800]],[[531,879],[688,1105],[444,1123],[931,1523],[879,1314],[1262,1558],[760,650]]],BIG_AT=[[[1331,1418],[601,514]],[[1366,1366],[566,567]],[[1418,1297],[514,636]],[[1297,1453],[636,479]]];
+const TREES=[[380,820],[430,1080],[560,500],[800,380],[960,600],[700,1380],[700,1580],[1000,1310]];
 class Field extends Phaser.Scene{
  dots:Phaser.GameObjects.Container[]=[];heroes:string[]=[];towers:Phaser.GameObjects.Container[][]=[[],[]];ready?:()=>void;mapId=0;tac=[1,1];jungleCamps:Phaser.GameObjects.Container[]=[];
  minions:Phaser.GameObjects.Arc[]=[];
@@ -22,7 +32,13 @@ class Field extends Phaser.Scene{
  spd=1;over=false;
  // Setelah base hancur semua gerakan dihentikan.
  freeze(){this.over=true;this.tweens.pauseAll()}
- create(){this.cameras.main.setZoom(2).centerOn(180,180);const T=this.theme,g=this.add.graphics(),R=Phaser.Math.Between,V=(x:number,y:number)=>new Phaser.Math.Vector2(x,y);
+ preload(){this.load.image('map',`/maps/${this.mapId}.webp`)}
+ layout(){const m=this.mapId,s=(p:number[])=>p.map(v=>v*K);
+  LANES.splice(0,3,[BLUE,...ROAD_TOP[m].map(s),RED],[BLUE,[180,180],RED],[BLUE,...ROAD_BOT[m].map(s),RED]);
+  CAMPS.forEach((c,i)=>{const [x,y]=s(CAMP_AT[m][i]);c[0]=x;c[1]=y});
+  this.theme.turtle=s(BIG_AT[m][0]);this.theme.lord=s(BIG_AT[m][1]);
+  if(m===2){const b=TREES.map(s);BUSH.splice(0,BUSH.length,...b,...b.map(([x,y])=>[360-x,360-y]))}}
+ create(){this.layout();this.cameras.main.setZoom(2).centerOn(180,180);const T=this.theme,g=this.add.graphics(),R=Phaser.Math.Between,V=(x:number,y:number)=>new Phaser.Math.Vector2(x,y);
   g.fillStyle(T.bg).fillRect(0,0,360,360);
   for(let i=0;i<650;i++){const x=R(0,360),y=R(0,360),s=R(2,8);g.fillStyle(0x000000,.25).fillCircle(x+2,y+3,s).fillStyle(T.leaf[i%3],.9).fillCircle(x,y,s)}
   const river=new Phaser.Curves.Spline([V(-10,-10),V(90+T.bend,90-T.bend),V(180,180),V(270-T.bend,270+T.bend),V(370,370)]).getPoints(60);
@@ -37,29 +53,60 @@ class Field extends Phaser.Scene{
    for(let a=0;a<8;a++)g.fillStyle(T.road).fillCircle(x+Math.cos(a*.785)*30,y+Math.sin(a*.785)*30,4);
    this.beasts[n]=this.beast(n==='lord',x,y);this.label(x,y+38,n==='lord'?'LORD':'TURTLE')});
   [BLUE,RED].forEach(([x,y],s)=>{g.fillStyle(T.edge).fillCircle(x,y,40).fillStyle(COL[s],.45).fillCircle(x,y,34).lineStyle(3,0xffffff,.7).strokeCircle(x,y,26);this.add.star(x,y,6,8,18,COL[s]).setStrokeStyle(2,0xffffff)});
-  [0,1].forEach(s=>{for(let i=0;i<9;i++){const l=LANES[i%3],t=.14+Math.floor(i/3)*.11,[x,y]=this.pt(l,s?1-t:t);
+  [0,1].forEach(s=>{for(let i=0;i<9;i++){const l=s?2-i%3:i%3,[px,py]=TURRETS[this.mapId][l*3+Math.floor(i/3)].map(v=>v*K),[x,y]=s?[360-px,360-py]:[px,py];
     this.towers[s].push(this.add.container(x,y,[this.add.ellipse(0,5,18,8,0x000000,.4),this.add.rectangle(0,0,10,13,0xd8d8e4).setStrokeStyle(2,0x33334a),this.add.triangle(0,-10,0,9,7,0,14,9,COL[s]),this.add.circle(0,0,2.5,COL[s])]))}
    LANES.forEach(l=>{for(let k=0;k<3;k++){const m=this.add.circle(0,0,3,COL[s]).setStrokeStyle(1,0x000000),o={t:0};this.tweens.add({targets:o,t:.5,duration:6000,delay:k*350,repeat:-1,onUpdate:()=>{const [x,y]=this.pt(l,s?1-o.t:o.t);m.setPosition(x,y)}});this.minions.push(m.setData('side',s).setData('hp',3))}});
-   for(let i=0;i<5;i++){const [x,y]=this.pt(LANES[[0,1,1,2,1][i]],s?.75:.25);this.dots.push(this.add.container(x+(i===4?14:0),y+(i===1?14:0),[this.add.circle(0,0,9,COL[s]).setStrokeStyle(2,0xffffff),this.add.text(0,0,(this.heroes[s*5+i]??'').slice(0,2),{fontSize:'8px',color:'#fff',fontStyle:'bold',resolution:3}).setOrigin(.5),this.label(0,s?-14:14,this.heroes[s*5+i]??'')]).setDepth(3))}});
-  [[66,150],[150,66],[210,294],[294,210],[140,185],[220,175]].forEach(([x,y])=>{for(let k=0;k<9;k++)g.fillStyle(0x6fbf4a).fillTriangle(x-16+k*4-4,y+6,x-16+k*4,y-7-(k%2)*3,x-16+k*4+4,y+6)});
+   for(let i=0;i<5;i++){const [x,y]=this.pt(LANES[[0,1,1,2,1][i]],s?.75:.25);this.dots.push(this.add.container(x+(i===4?14:0),y+(i===1?14:0),[this.add.circle(0,0,9,COL[s]).setStrokeStyle(2,0xffffff),this.add.image(0,-8,this.tex(this.heroes[s*5+i]??'')).setDisplaySize(24,30),this.label(0,s?-14:14,this.heroes[s*5+i]??'')]).setDepth(3))}});
+  (this.mapId===2?BUSH:BUSH.slice(0,6)).forEach(([x,y])=>{for(let k=0;k<9;k++)g.fillStyle(0x6fbf4a).fillTriangle(x-16+k*4-4,y+6,x-16+k*4,y-7-(k%2)*3,x-16+k*4+4,y+6)});
   this.dots.forEach(d=>d.add([this.add.rectangle(0,11,18,3,0x000000,.7),this.add.rectangle(-9,11,18,3,0x55e06a).setOrigin(0,.5).setName('hp')]));
+  g.setVisible(false);this.add.image(180,180,'map').setDisplaySize(360,360).setDepth(-1);
   this.ready?.()}
  // AI: hero yang sedang tidak menjalankan perintah tetap bergerak, menyerang, atau farming.
- update(time:number){if(this.over)return;this.dots.forEach((d,i)=>{if(d.getData('dead'))return;
+ tex(n:string){if(!this.textures.exists(n))this.textures.addCanvas(n,paint(n));return n}
+ clock=0;fx?:Phaser.GameObjects.Graphics;
+ mapFx(t:number){const g=this.fx??=this.add.graphics().setDepth(1),m=this.clock/60,on=(d:number)=>m>=3&&this.clock%180<d;g.clear();
+  if(this.mapId===0&&on(30))for(let i=0;i<30;i++)g.fillStyle(0xff5a1f,.6).fillCircle((i*97)%360,360-(t/8+i*53)%360,3+i%4);
+  if(this.mapId===3&&on(45)){g.lineStyle(48,0x2aa8ff,.35).lineBetween(0,0,360,360);for(let r=10;r<50;r+=12){g.lineStyle(2,0xffffff,.6).beginPath();g.arc(180,180,r,t/200+r,t/200+r+4);g.strokePath()}
+   this.dots.forEach(d=>{const x=180-d.x,y=180-d.y;if(Math.hypot(x,y)<60){d.x+=x*.004;d.y+=y*.004}})}
+  if(this.mapId===2)this.dots.forEach((d,i)=>{if(d.getData('dead'))return;const hid=BUSH.some(([x,y])=>Math.hypot(d.x-x,d.y-y)<28&&!this.dots.some((e,j)=>(j<5)!==(i<5)&&Math.hypot(e.x-x,e.y-y)<28));d.setAlpha(hid?.2:1)})}
+ update(time:number){if(this.over)return;this.mapFx(time);this.dots.forEach((d,i)=>{if(d.getData('dead'))return;
   if(this.tweens.isTweening(d)){d.setData('home',null);return}
   const side=i<5?0:1,h=i%5,home:number[]=d.getData('home')??[d.x,d.y];d.setData('home',home);
   const hp=d.getByName('hp') as Phaser.GameObjects.Rectangle;hp.scaleX=Math.min(1,hp.scaleX+.002*this.spd);
   let foe:Phaser.GameObjects.Container|undefined,best=70;this.dots.forEach((o,k)=>{const r=Phaser.Math.Distance.Between(d.x,d.y,o.x,o.y);if((k<5?0:1)!==side&&o.alpha>.5&&r<best){best=r;foe=o}});
   let x=home[0]+Phaser.Math.Between(-26,26),y=home[1]+Phaser.Math.Between(-26,26);
-  if(foe){if(time>(d.getData('cd')??0)){d.setData('cd',time+Phaser.Math.Between(350,900)/this.spd);this.shot(d,foe,side,h)}
+  const mates=this.dots.filter((o,k)=>k!==i&&(k<5?0:1)===side&&!o.getData('dead')).sort((a,b)=>Math.hypot(a.x-d.x,a.y-d.y)-Math.hypot(b.x-d.x,b.y-d.y)),mate=mates[0],tank=this.cls(i)===4;
+  if(tank&&mate&&Math.hypot(mate.x-d.x,mate.y-d.y)>55){foe=undefined;x=mate.x+14;y=mate.y+10}
+  else if(foe){if(time>(d.getData('cd')??0)){d.setData('cd',time+Phaser.Math.Between(350,900)/this.spd);d.setData('n',(d.getData('n')??i)+1);if(d.getData('n')%3===0)this.skill(d,foe,i);this.shot(d,foe,side,h)}
    const a=Math.atan2(d.y-foe.y,d.x-foe.x)+(Math.random()-.5)*1.4,r=h===0||h===4?18:38;x=foe.x+Math.cos(a)*r;y=foe.y+Math.sin(a)*r}
-  else{const m=this.minions.find(q=>q.visible&&q.getData('side')!==side&&Phaser.Math.Distance.Between(d.x,d.y,q.x,q.y)<45);
+  else if(h!==1){const m=this.minions.find(q=>q.visible&&q.getData('side')!==side&&Phaser.Math.Distance.Between(d.x,d.y,q.x,q.y)<45);
    if(m&&time>(d.getData('cd')??0)){d.setData('cd',time+600/this.spd);this.hitMinion(d,m,side)}}
   // Roamer keliling map, Jungler pindah-pindah camp.
-  if(!foe&&h===4&&this.tac[side]<3){[x,y]=this.pt(LANES[Phaser.Math.Between(0,2)],side?.65:.35)}
-  if(!foe&&h===1){const k=Phaser.Math.Between(0,CAMPS.length-1);[x,y]=campPos(k,this.tac[side]===4?1-side:side)}
+  if(!foe&&!tank&&h===4&&this.tac[side]<3){[x,y]=this.pt(LANES[Phaser.Math.Between(0,2)],side?.65:.35)}
+  if(!foe&&h===1&&this.farm(d,side,time))return;
   x=Phaser.Math.Clamp(x,12,348);y=Phaser.Math.Clamp(y,12,348);
-  this.tweens.add({targets:d,x,y,duration:Math.max(250,Phaser.Math.Distance.Between(d.x,d.y,x,y)*(foe?14:28))/this.spd,ease:'Sine.easeInOut',onComplete:()=>d.setData('home',home)})})}
+  this.tweens.add({targets:d,x,y,duration:Math.max(250,Phaser.Math.Distance.Between(d.x,d.y,x,y)*(foe?14:28))/this.spd/(this.mapId===1?1.3:this.mapId===3&&this.clock>=180&&this.clock%180<45&&Math.abs(d.x-d.y)<30?.7:1),ease:'Sine.easeInOut',onComplete:()=>d.setData('home',home)})})}
+ cls(i:number){return HEROES.find(x=>x.name===this.heroes[i])?.cls??0}
+ // Efek skill: bentuk menurut kelas hero, warna menurut hero.
+ skill(from:Phaser.GameObjects.Container,to:Phaser.GameObjects.Container,i:number){
+  const c=this.cls(i),h=[...(this.heroes[i]??'')].reduce((a,x)=>a*31+x.charCodeAt(0)>>>0,7),col=Phaser.Display.Color.HSVToRGB((h%360)/360,.7,1).color!,n=3+h%4,d=420/this.spd;
+  const go=(o:Phaser.GameObjects.Shape,p:object,delay=0)=>this.tweens.add({targets:o.setDepth(9),...p,delay,duration:d,onComplete:()=>o.destroy()});
+  if(c===4){go(this.add.circle(from.x,from.y,10).setStrokeStyle(4,col),{scale:3.5,alpha:0});for(let k=0;k<n;k++)go(this.add.triangle(from.x,from.y,0,8,4,0,8,8,col),{x:from.x+Math.cos(k*6.28/n)*32,y:from.y+Math.sin(k*6.28/n)*32,alpha:0})}
+  else if(c===0)for(let k=0;k<2;k++)go(this.add.arc(to.x,to.y,14+k*7,0,200,false).setStrokeStyle(4,col),{angle:k?-300:300,alpha:0});
+  else if(c===1){for(let k=0;k<n;k++)go(this.add.circle(from.x+(to.x-from.x)*k/n,from.y+(to.y-from.y)*k/n,6,col,.7),{alpha:0,scale:.2},k*25/this.spd);for(const a of[45,-45])go(this.add.rectangle(to.x,to.y,28,3,col).setAngle(a),{scaleX:.1,alpha:0})}
+  else if(c===2){const o=this.add.circle(from.x,from.y,6,col).setStrokeStyle(2,0xffffff).setDepth(9);this.tweens.add({targets:o,x:to.x,y:to.y,duration:220/this.spd,onComplete:()=>{o.destroy();go(this.add.star(to.x,to.y,n+3,6,14,col),{scale:2.2,angle:120,alpha:0})}})}
+  else for(let k=-2;k<=2;k++)go(this.add.ellipse(from.x,from.y,10,3,col).setRotation(Math.atan2(to.y-from.y,to.x-from.x)),{x:to.x+k*7,y:to.y-k*7},Math.abs(k)*40/this.spd)}
+ // Jungler membersihkan camp satu per satu sampai habis, lalu camp respawn.
+ farm(d:Phaser.GameObjects.Container,side:number,time:number){
+  const own=this.tac[side]===4?1-side:side;let best=-1,far=1e9;
+  CAMPS.forEach((_,k)=>{const camp=this.jungleCamps[own*CAMPS.length+k],[x,y]=campPos(k,own),r=Math.hypot(d.x-x,d.y-y);if(camp?.visible&&r<far){far=r;best=k}});
+  if(best<0)return false;const camp=this.jungleCamps[own*CAMPS.length+best],[x,y]=campPos(best,own);
+  if(far>24){this.tweens.add({targets:d,x,y:y+16,duration:Math.max(250,far*18)/this.spd});return true}
+  if(time>(d.getData('cd')??0)){d.setData('cd',time+600/this.spd);const hp=(camp.getData('hp')??6)-1;camp.setData('hp',hp);
+   const s=this.add.arc(x,y,13,0,150,false).setStrokeStyle(3,0xffe27a).setDepth(9);this.tweens.add({targets:s,angle:200,alpha:0,duration:250/this.spd,onComplete:()=>s.destroy()});
+   this.tweens.add({targets:camp,x:x+3,duration:60/this.spd,yoyo:true});
+   if(hp<=0){camp.setVisible(false).setData('hp',6);const t=this.label(x,y,'+gold').setColor('#ffe27a').setDepth(11);this.tweens.add({targets:t,y:y-18,alpha:0,duration:700/this.spd,onComplete:()=>t.destroy()});this.time.delayedCall(30000/this.spd,()=>camp.setVisible(true))}}
+  return true}
  hitMinion(d:Phaser.GameObjects.Container,m:Phaser.GameObjects.Arc,side:number){const s=this.add.circle(d.x,d.y,2.5,COL[side]).setDepth(8);
   this.tweens.add({targets:s,x:m.x,y:m.y,duration:200/this.spd,onComplete:()=>{s.destroy();const hp=m.getData('hp')-1;m.setData('hp',hp).setScale(.5+hp/6);if(hp<=0){m.setVisible(false);this.time.delayedCall(3000/this.spd,()=>m.setData('hp',3).setScale(1).setVisible(true))}}})}
  // Posisi dasar tiap hero mengikuti formasi taktik tim.
@@ -78,7 +125,8 @@ class Field extends Phaser.Scene{
  down(side:number,v?:number){if(this.over)return;const d=this.dots[v??side*5+Phaser.Math.Between(0,4)];this.time.delayedCall(900/this.spd,()=>{const t=this.label(d.x,d.y,'💀').setFontSize(14).setDepth(12);this.tweens.add({targets:t,y:t.y-20,alpha:0,duration:900/this.spd,onComplete:()=>t.destroy()});
   const [bx,by]=side?RED:BLUE;this.tweens.killTweensOf(d);d.setPosition(bx,by).setAlpha(.35).setData('home',[bx,by]);(d.getByName('hp') as Phaser.GameObjects.Rectangle).scaleX=1;this.time.delayedCall(1200/this.spd,()=>d.setAlpha(1))})}
  label(x:number,y:number,t:string){return this.add.text(x,y,t,{fontSize:'9px',color:'#fff',stroke:'#000',strokeThickness:3,resolution:3}).setOrigin(.5)}
- pt(l:number[][],t:number){const k=t<.5?0:1,u=t*2-k;return [0,1].map(j=>l[k][j]+(l[k+1][j]-l[k][j])*u)}
+ pt(l:number[][],t:number){const len=l.slice(1).map((p,i)=>Math.hypot(p[0]-l[i][0],p[1]-l[i][1]));let d=Math.max(0,Math.min(1,t))*len.reduce((a,b)=>a+b,0),k=0;
+  while(k<len.length-1&&d>len[k])d-=len[k++];return [0,1].map(j=>l[k][j]+(l[k+1][j]-l[k][j])*(d/len[k]))}
  // Monster orisinal: naga bersayap (Lord) dan penyu kristal (Turtle).
  beast(lord:boolean,x:number,y:number){const g=this.add.graphics();
   if(lord){g.fillStyle(0x4a1d7a);[-1,1].forEach(d=>g.fillTriangle(d*5,-4,d*27,-18,d*20,8).fillTriangle(d*8,2,d*24,6,d*10,13));
@@ -152,12 +200,15 @@ export default function Match({result,names,heroes,players,mapId=0,tac,onDone,on
  const box=useRef<HTMLDivElement>(null),scene=useRef<Field|null>(null);
  const [i,setI]=useState(0),[speed,setSpeed]=useState(1),[hl,setHl]=useState(false),[ready,setReady]=useState(false),[pause,setPause]=useState('');
  const [lag]=useState(()=>Math.random()<.35?3+Math.floor(Math.random()*6):-1),lagDone=useRef(false);
- useEffect(()=>{const f=new Field('f');f.heroes=heroes;f.mapId=mapId;f.tac=tac;f.ready=()=>setReady(true);scene.current=f;const game=new Phaser.Game({type:Phaser.AUTO,width:720,height:720,parent:box.current!,scene:f,scale:{mode:Phaser.Scale.FIT}});return()=>game.destroy(true)},[]);
+ const [gm,setGm]=useState(result.maps?.[0]??mapId),need=result.need??2;
+ useEffect(()=>{const f=new Field('f');f.heroes=heroes;f.mapId=gm;f.tac=tac;f.ready=()=>setReady(true);scene.current=f;const game=new Phaser.Game({type:Phaser.AUTO,width:720,height:720,parent:box.current!,scene:f,scale:{mode:Phaser.Scale.FIT}});return()=>game.destroy(true)},[gm]);
  const [tab,setTab]=useState(0);
  const talked=useRef(false),[now,setNow]=useState(tac[0]);
+ const [sec,setSec]=useState(0);
  const list=hl?result.events.filter(e=>['fight','jungle','turtle','lord','lordPush','lordDefense','base'].includes(e.type)):result.events;
  const idx=Math.min(i,list.length-1),e=list[idx],end=idx===list.length-1;
  useEffect(()=>{if(ready){const all=result.events.filter(x=>x.game===e.game);scene.current!.sync(all.slice(0,all.indexOf(e)));scene.current!.show(e,speed)}},[e,ready]);
+ useEffect(()=>{const m=result.maps?.[(e.game??1)-1]??mapId;if(m!==gm){setReady(false);setGm(m)}},[e]);
  const [over,setOver]=useState(false),[mute,setMute]=useState(isMuted);
  // Caster dan efek suara mengikuti kejadian di layar.
  useEffect(()=>{if(!ready)return;const team=names[e.side],first=result.events.find(x=>x.game===e.game&&(x.type==='gank'||x.type==='fight'))===e;
@@ -178,10 +229,14 @@ export default function Match({result,names,heroes,players,mapId=0,tac,onDone,on
  useEffect(()=>{if(!ready)return;const s=scene.current!.scene;if(pause)s.pause();else s.resume()},[pause,ready]);
  useEffect(()=>{if(idx===lag&&!lagDone.current){lagDone.current=true;setPause('Technical pause: koneksi salah satu pemain tidak stabil.')}},[idx]);
  useEffect(()=>{if(onTactic&&e.min>=10&&!talked.current&&!end){talked.current=true;setPause('Diskusi tengah game: pertahankan atau ganti taktik?')}},[idx]);
- useEffect(()=>{if(end||pause||!ready)return;const t=setTimeout(()=>setI(idx+1),(e.type==='lord'?2200:e.type==='lordPush'?3000:e.type==='lordDefense'?1800:e.type==='turtle'?2000:e.type==='jungle'?1600:e.type==='turret'?1600:1100)*2.2/speed);return()=>clearTimeout(t)},[idx,speed,end,pause,ready]);
+ // Jam pertandingan: 1x = waktu nyata, 2x/4x mempercepat.
+ useEffect(()=>setSec(Math.floor(e.min*60)),[e]);
+ useEffect(()=>{if(scene.current)scene.current.clock=sec},[sec]);
+ useEffect(()=>{if(end||pause||!ready)return;const t=setInterval(()=>setSec(s=>s+1),1000/speed);return()=>clearInterval(t)},[end,pause,ready,speed]);
+ useEffect(()=>{const n=list[idx+1];if(!end&&n&&(n.game!==e.game||sec>=Math.floor(n.min*60)))setI(idx+1)},[sec]);
  return <div>
-  <div className="panel mb-2"><div className="flex items-center justify-between gap-2"><b>{MAPS[mapId]?.name??MAPS[0].name}</b><small>Best of 3 · Map pertandingan</small></div><p className="text-xs opacity-70">{MAPS[mapId]?.desc}</p><p className="text-xs font-bold text-amber-300">Skor seri: {result.gameScores?.slice(0,end?undefined:-1).filter(g=>g[0]===1).length??0} - {result.gameScores?.slice(0,end?undefined:-1).filter(g=>g[1]===1).length??0} (BO3)</p></div>
-  <div className="panel flex justify-between items-center num text-2xl"><span className="text-sky-400 w-2/5">{names[0]} <b className="text-4xl">{e.kills[0]}</b></span><span>GAME {e.game??1} · {Math.floor(e.min)}:00</span><span className="text-rose-400 w-2/5 text-right"><b className="text-4xl">{e.kills[1]}</b> {names[1]}</span></div>
+  <div className="panel mb-2"><div className="flex items-center justify-between gap-2"><b>{MAPS[gm]?.name??MAPS[0].name}</b><small>Best of {need*2-1} · Map pertandingan</small></div><p className="text-xs opacity-70">{MAPS[gm]?.desc}</p><p className="text-xs font-bold text-amber-300">Skor seri: {result.gameScores?.slice(0,end?undefined:-1).filter(g=>g[0]===1).length??0} - {result.gameScores?.slice(0,end?undefined:-1).filter(g=>g[1]===1).length??0} (BO{need*2-1})</p></div>
+  <div className="panel flex justify-between items-center num text-2xl"><span className="text-sky-400 w-2/5">{names[0]} <b className="text-4xl">{e.kills[0]}</b></span><span>GAME {e.game??1} · {Math.floor(sec/60)}:{String(sec%60).padStart(2,'0')}</span><span className="text-rose-400 w-2/5 text-right"><b className="text-4xl">{e.kills[1]}</b> {names[1]}</span></div>
   <div className="relative my-2"><div ref={box} className="w-full aspect-square"/>{e.streak&&!end&&<div className="absolute inset-x-0 top-6 text-center pointer-events-none"><b className="num text-5xl text-amber-300 bg-black/70 rounded-xl px-4 py-1">{e.streak}!</b></div>}{end&&over&&!pause&&<div className="absolute inset-0 grid place-items-center bg-black/65 rounded-xl pointer-events-none"><div className="text-center bg-slate-950/90 border border-amber-400 rounded-2xl px-8 py-6 shadow-2xl"><div className="text-4xl font-black tracking-widest" style={{color:result.winner===0?'#55e6a5':'#ff657c'}}>{result.winner===0?'VICTORY':'DEFEATED'}</div><p className="text-sm mt-2">{result.winner===0?names[0]:names[1]} memenangkan game ini · {Math.floor(e.min)} menit</p></div></div>}{pause&&<div role="alertdialog" className="absolute inset-0 bg-black/70 grid place-content-center text-center p-6"><b className="num text-4xl">PAUSE</b><p className="my-3">{pause}</p>{onTactic&&!pause.startsWith('Technical')&&TACTICS.map((t,k)=><button key={t} className={`row ${now===k?'sel':''}`} onClick={()=>{setNow(k);scene.current!.tac=[k,tac[1]];onTactic(k,e.min+1)}}>{t}</button>)}<button className="btn" onClick={()=>setPause('')}>Lanjutkan pertandingan</button></div>}</div>
   {chat?.(e)}
   <p className="text-center text-sm">Turret tersisa: {e.towers[0]} - {e.towers[1]}</p>
@@ -196,5 +251,5 @@ export default function Match({result,names,heroes,players,mapId=0,tac,onDone,on
    <button className={`row justify-center! ${hl?'sel':''}`} onClick={()=>{setHl(!hl);setI(0)}}>Highlight</button>
    <button className="row justify-center!" onClick={()=>setI(0)}>Replay</button>
    <button className="row justify-center!" aria-pressed={!mute} onClick={()=>{setMuted(!mute);setMute(!mute)}}>{mute?'Suara mati':'Suara aktif'}</button></div>
-  <button className="btn" onClick={()=>end?onDone():setI(list.length-1)}>{end?([0,1].some(k=>(result.gameScores?.filter(g=>g[k]===1).length??0)>=2)?(spectate?'Laga selesai, lanjut':onTactic?'Selesai scrim':'Lanjut ke ruang ganti'):(spectate?'Draft berikutnya':'Draft game berikutnya')):'Lewati ke hasil'}</button>
+  <button className="btn" onClick={()=>end?onDone():setI(list.length-1)}>{end?([0,1].some(k=>(result.gameScores?.filter(g=>g[k]===1).length??0)>=need)?(spectate?'Laga selesai, lanjut':onTactic?'Selesai scrim':'Lanjut ke ruang ganti'):(spectate?'Draft berikutnya':'Draft game berikutnya')):'Lewati ke hasil'}</button>
  </div>}
