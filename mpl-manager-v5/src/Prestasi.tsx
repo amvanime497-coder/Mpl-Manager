@@ -25,7 +25,7 @@ export function recordLiga<T extends Data>(x:T):T{
  return {...x,history:[entry,...(x.history??[]).filter(h=>h.season!==x.season)],
   awards:uniq([...(result==='Juara'?[`🏆 Juara ${label}`]:[]),...best(label,mine,x.stats),...x.awards??[]])}}
 
-// Panggil saat MSC / M Series selesai.
+// Panggil saat Piala Samudra / World Crown selesai.
 export function recordTour<T extends Data>(x:T,t:Tour):T{
  if(t.played.length<7)return x;
  const label=`${t.name} musim ${x.season}`,won=t.me>=0&&t.played[6].w===t.me;
