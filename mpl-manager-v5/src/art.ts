@@ -1,12 +1,20 @@
 // Portrait 2D gaya anime, orisinal, digambar di perangkat.
 import {HEROES} from './data';
 const C=new Map<string,HTMLCanvasElement>(),U=new Map<string,string>();
-const is=(n:string,l:string)=>l.split(',').some(r=>n.startsWith(r));
+const set=(s:string)=>new Set(s.split(','));
+const FEM=set("Alicey,Angelah,Aurorah,Beatrixx,Benedettah,Carmillah,Chang'e,Cicy,Edithh,Esmeraldah,Eudorah,Fannyy,Florym,Freyah,Guineverey,Hanaby,Hildah,Hirarah,Irithell,Ixiah,Jawheadd,Joyy,Kaditah,Kagurah,Kaleah,Karinah,Karriey,Kimmyy,Laylah,Lesleyy,Lolitah,Lunoxx,Luo Yy,Lyliah,Mashah,Mathildah,Melissah,Miyah,Nanah,Nataliah,Novariah,Obsidiah,Odettey,Pharsah,Rafaelah,Rubyy,Selenah,Silvannah,Valentinah,Vexanah,Wanwam,Yvey,Zetiam,Zhuxim");
+const BULL=set('Minotaurr,Hyloss');
+const BEAST=set('Akay,Diggiey');
+const DRAGON=set('Baxiah');
+const ROBOT=set('Johnsom,Atlass,Grockk,X.Borgg,Cyclopss');
+const DEMON=set('Argus,Arguss,Dyrrothh,Thamuzz,Helcurtt,Phoveuss,Zhaskk,Glooh,Belerickk,Khufrah');
+const OLD=set('Aldouss,Balmondd,Baney,Baratss,Francoh,Gordd,Terizlah,Tigreall');
 export function paint(n:string){let c=C.get(n);if(c)return c;c=document.createElement('canvas');c.width=240;c.height=300;const g=c.getContext('2d')!;
  let h=2166136261;for(const x of n)h=Math.imul(h^x.charCodeAt(0),16777619)>>>0;const r=(k:number,s:number)=>(h>>>s)%k;
  const idx=HEROES.findIndex(x=>x.name===n),cls=HEROES[idx]?.cls??0,hue=((idx<0?h:idx)*137)%360;
- const kind=is(n,'Minotau,Balmon,Hylo,Beleri,Uranu')?'bull':is(n,'Aka,Popo,Barat,Fredri,Chi,Diggi')?'beast':is(n,'Yu Zhon,Thamu,Zhas,X.Bor,Argu,Baxi')?'dragon':is(n,'Johnso,Jawhea,Cyclop,Kimm,Gloo,Atla,Groc')?'robot':is(n,'Alic,Dyrrot,Mosko,Vexan,Leomor,Faram,Phoveu,Terizl,Helcur')?'demon':'human';
- const fem=is(n,'Miy,Alic,Nan,Karin,Fann,Layl,Eudor,Lolit,Fre,Rub,Rafael,Angel,Odett,Estes,Kagur,Selen,Guinever,Lunox,Hanab,Harit,Kimm,Lesle,Lyli,Esmerald,Carmill,Silvann,Wanwa,Masha,Kadit,Mathild,Aaro,Beatri,Natali,Nataly,Flory,Pharsa,Vale,Aurora,Change,Chang,Irithel,Vexan,Hild,Benedet,Melissa,Joy,Cici,Ixia,Novari,Zetian,Zhuxin,Kalea,Marcel,Edit,Dor,Obsidi,Hiraa,Hirar,Selena');
+ // Jenis dan gender ditentukan per nama (cocok persis), bukan awalan.
+ const kind=BULL.has(n)?'bull':BEAST.has(n)?'beast':DRAGON.has(n)?'dragon':ROBOT.has(n)?'robot':DEMON.has(n)?'demon':'human';
+ const fem=FEM.has(n),old=OLD.has(n);
  const hsl=(d:number,s:number,l:number)=>`hsl(${(hue+d)%360},${s}%,${l}%)`;
  const grad=(a:string,b:string,y0=40,y1=300)=>{const q=g.createLinearGradient(0,y0,0,y1);q.addColorStop(0,a);q.addColorStop(1,b);return q};
  const D=(d:string,fill:string|CanvasGradient,line=3)=>{const p=new Path2D(d);g.fillStyle=fill;g.fill(p);if(line){g.lineWidth=line;g.lineJoin='round';g.strokeStyle='#140c1c';g.stroke(p)}};
@@ -22,7 +30,7 @@ export function paint(n:string){let c=C.get(n);if(c)return c;c=document.createEl
  else if(cls===1){D('M28 40Q20 140 70 200l10-12Q44 130 48 60z',steel);D('M212 40q8 100-42 160l-10-12q36-58 32-128z',steel)}
  else if(r(2,3))D('M186 250L172 40l22-30 18 32-10 208z',steel);
  else D('M188 280l-4-200h10l4 200zM190 84q-52-10-40-64 10 30 40 34 30-4 40-34 12 54-40 64z',steel);
- const long=fem||r(3,5)===0,hair=grad(hsl([0,40,180,300][r(4,7)],75,r(2,9)?68:30),hsl(300,60,22),20,230);
+ const long=fem,hair=grad(hsl([0,40,180,300][r(4,7)],75,r(2,9)?68:30),hsl(300,60,22),20,230);
  if(kind==='human'&&long)D(r(2,11)?'M62 96Q50 30 122 34t62 72q4 80 26 132-40-6-52-30l-70 4q-18 30-52 30 30-60 26-142z':'M66 90Q60 32 120 34t56 60l40 30q18 60-10 110 2-60-34-84l-10-30H74l-20 60z',hair);
  // badan, zirah, bahu
  D('M30 300q4-100 52-122l38-10 38 10q50 22 52 122z',main,4);
@@ -53,8 +61,8 @@ export function paint(n:string){let c=C.get(n);if(c)return c;c=document.createEl
  if(kind==='human'){
   D(['M70 100Q58 28 124 30q58 4 48 70l-14-32-6 26-18-36-8 30-20-32-4 34-18-16z','M70 104Q62 34 120 34t52 58l-12-8q-50 4-66-30-4 32-24 50z','M72 90l-10-34 22 6 2-38 24 22 20-30 8 32 34-12-10 28 14 20-30-8q-30 6-74 14z'][fem?r(2,17):r(3,17)],hair);
   D('M92 50q22-14 50-4','#0000',2);
-  if(r(3,19)===0)D('M84 56l10-30 14 18 12-28 12 28 14-18 10 30q-36-14-72 0z',trim);
-  else if(r(3,19)===1&&!fem)D('M76 122q44 16 88 0l-8 26-36 20-36-20z',main)}
+  if(r(3,19)===0&&!old)D('M84 56l10-30 14 18 12-28 12 28 14-18 10 30q-36-14-72 0z',trim);
+  else if(old)D('M76 122q44 16 88 0l-8 26-36 20-36-20z',main)}
  const vg=g.createRadialGradient(120,140,80,120,150,200);vg.addColorStop(0,'transparent');vg.addColorStop(1,'#000a');g.fillStyle=vg;g.fillRect(0,0,240,300);
  C.set(n,c);return c}
 export const artUrl=(n:string)=>{let u=U.get(n);if(!u)U.set(n,u=paint(n).toDataURL('image/webp',.88));return u};
