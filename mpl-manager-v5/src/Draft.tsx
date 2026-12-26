@@ -10,6 +10,7 @@ const FORMAT={
 const SPEECH=['Tenang, kita masih bisa balikkan keadaan.','Jangan lengah, tutup seri ini.','Main lepas, percaya sama draft kita.'];
 const LANE=['EXP','Jungler','Mid','Gold','Roamer'];
 
+import {PLAN,STYLE,FOCUS,GOLDPLAN,LANES5,aiScore,arrange,warnings,laneFit} from './lanes';
 function HeroPortrait({name}:{name:string}){
  return <div className="relative w-full aspect-[4/5] overflow-hidden rounded-lg border border-amber-500/60">
   <img src={artUrl(name)} alt={name} className="w-full h-full object-cover"/>
@@ -26,15 +27,15 @@ export default function Draft({team,opp,game,score,onSwap,onStart}:{team:Team;op
  const list=(side:number,ban:boolean)=>acts.filter((_,i)=>seq[i].side===side&&seq[i].ban===ban);
  const valid=(i:number)=>!!turn&&i>=0&&!acts.includes(i);
  const laneTaken=(side:number,r:number)=>list(side,false).some(k=>k>=0&&pos[k]===r);
+ const [pending,setPending]=useState(-1),[,redraw]=useState(0);
  const best=()=>HEROES.map((h,i)=>i).filter(valid).sort((a,b)=>HEROES[b].power-HEROES[a].power);
  const choose=(i:number,lane?:number)=>{if(lane!==undefined&&i>=0)setPos(p=>({...p,[i]:lane}));setActs([...acts,i]);setTime(30);setLane(-1);setSearch('')};
  useEffect(()=>{if(!turn)return;
   if(turn.side===1){const t=setTimeout(()=>{const b=best();if(!b.length){choose(-1);return}
-   if(!turn.ban){const roles=[0,1,2,3,4].filter(r=>!laneTaken(1,r)),r=roles[Math.floor(Math.random()*roles.length)];
-    const pool=heroPool(opp.players[r].name,r).map((h,k)=>({h,w:USE[k]})).filter(x=>x.h>=0&&valid(x.h));let n=Math.random()*pool.reduce((v,x)=>v+x.w,0);const hit=pool.find(x=>(n-=x.w)<0);choose(hit?hit.h:b.find(i=>HEROES[i].role===r)??b[0],r);return}
-   choose(b[Math.floor(Math.random()*Math.min(3,b.length))])},900);return()=>clearTimeout(t)}
-  const t=setTimeout(()=>{if(time>0){setTime(time-1);return}if(turn.ban){choose(-1);return}
-   const r=pick>=0&&!laneTaken(0,pick)?pick:[0,1,2,3,4].find(x=>!laneTaken(0,x))!;choose(best().find(i=>HEROES[i].role===r)??best()[0]??-1,r)},1000);return()=>clearTimeout(t)
+   const mine=list(1,false),theirs=list(0,false),free=[0,1,2,3,4].filter(r=>!laneTaken(turn.ban?0:1,r));
+   let top=-1e9,hi=b[0],lane=free[0]??0;for(const r of free.length?free:[0]){const pool=heroPool((turn.ban?team:opp).players[r].name,r);for(const i of b){const s=aiScore(i,r,turn.ban?theirs:mine,turn.ban?mine:theirs,pool);if(s>top){top=s;hi=i;lane=r}}}
+   choose(hi,turn.ban?undefined:lane)},900);return()=>clearTimeout(t)}
+  const t=setTimeout(()=>{if(time>0)setTime(time-1)},1000);return()=>clearTimeout(t)
  },[acts.length,time,first]);
  const slot=(i:number|undefined,ban:boolean)=><span className={`grid place-items-center rounded-lg text-[10px] font-bold w-9 h-9 border ${ban?'border-rose-500 bg-rose-950':'border-sky-400 bg-slate-900'}`} title={i!==undefined&&i>=0?HEROES[i]?.name:'Kosong'}>{i===undefined||i<0?(ban?'⊘':'?'):HEROES[i].name.slice(0,3).toUpperCase()}</span>;
  const column=(t:Team,side:number)=><div className="flex-1 min-w-0 rounded-xl bg-slate-900/70 border border-slate-700 p-2">{t.players.slice(0,5).map((p,n)=>{const h=list(side,false).find(k=>k>=0&&pos[k]===n);return <div key={n} className={`flex items-center gap-2 my-1 p-1.5 rounded-lg ${side?'flex-row-reverse text-right bg-rose-950/30':'bg-sky-950/30'}`}><Avatar name={p.name} team={t.name} size={34}/><span className="flex-1 min-w-0 text-[11px] truncate">{p.name}<small className="block text-amber-300">{h===undefined?LANE[n]:HEROES[h].name}</small></span></div>})}</div>;
@@ -50,9 +51,13 @@ export default function Draft({team,opp,game,score,onSwap,onStart}:{team:Team;op
   <div className="flex gap-2 my-2">{column(team,0)}{column(opp,1)}</div>
   {turn?<><p className="text-center my-2 font-bold">{turn.side?'Lawan sedang memilih...':`Giliran kamu: pilih lane, lalu hero apa saja untuk di-${turn.ban?'ban':'pick'}`}</p>
   <div className="grid grid-cols-5 gap-1">{LANE.map((l,r)=><button key={l} disabled={turn.side===1||(!turn.ban&&laneTaken(0,r))} className={`row justify-center! text-[11px] px-1 ${pick===r?'sel':''}`} onClick={()=>{setLane(r);setSearch('')}}>{l}</button>)}</div>
+  {turn.side===0&&pending>=0&&valid(pending)&&<button className="btn my-2" onClick={()=>{choose(pending,turn.ban?undefined:pick);setPending(-1)}}>Konfirmasi {turn.ban?'ban':'pick'} {HEROES[pending].name}{!turn.ban&&pick>=0?` (cocok ${laneFit(HEROES[pending],pick)})`:''}</button>}
   {turn.side===0&&pick>=0&&<><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari nama hero..." className="w-full my-2 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm outline-none focus:border-sky-400"/>
-  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{visible.map(({h,i})=><button key={h.name} disabled={!valid(i)} onClick={()=>choose(i,turn.ban?undefined:pick)} className={`min-w-0 rounded-xl border p-1.5 text-center transition ${valid(i)?'border-slate-600 bg-slate-900 hover:border-sky-400':'border-slate-800 bg-slate-950 opacity-35'}`}><HeroPortrait name={h.name}/><div className="flex justify-between items-center mt-1 px-1"><small className="text-slate-400">{LANE[h.role]}</small><small className="text-amber-300">EXP {h.power}</small></div></button>)}</div>
+  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{visible.map(({h,i})=><button key={h.name} disabled={!valid(i)} onClick={()=>setPending(i)} className={`min-w-0 rounded-xl border p-1.5 text-center transition ${valid(i)?'border-slate-600 bg-slate-900 hover:border-sky-400':'border-slate-800 bg-slate-950 opacity-35'}`}><HeroPortrait name={h.name}/><div className="flex justify-between items-center mt-1 px-1"><small className="text-slate-400">{LANE[h.role]}</small><small className="text-amber-300">EXP {h.power}</small></div></button>)}</div>
   {!visible.length&&<p className="text-center text-sm text-slate-400 py-4">Hero tidak ditemukan.</p>}</>}
-  </>:<><h2>Motivasi tim</h2>{SPEECH.map((m,i)=><button key={i} className={`row ${talk===i?'sel':''}`} onClick={()=>setTalk(i)}>{m}</button>)}<h2>Taktik map</h2>{TACTICS.map((t,i)=><button key={t} className={`row ${tac===i?'sel':''}`} onClick={()=>setTac(i)}>{t}</button>)}<button className="btn mt-3" onClick={()=>onStart([0,1].map(s=>LANE.map((_,r)=>list(s,false).find(k=>k>=0&&pos[k]===r)??0)),tac,boost())}>Mulai game {game}</button></>}
+  </>:<>{warnings(list(0,false)).map(w=><p key={w} className="row text-amber-300">⚠ {w}</p>)}
+  <h2>Lane tim kamu</h2>{list(0,false).filter(k=>k>=0).map(k=><label key={k} className="row"><span>{HEROES[k].name}</span><select className="bg-slate-900 rounded p-1" value={pos[k]} onChange={e=>{const to=+e.target.value,other=list(0,false).find(x=>pos[x]===to);setPos(p=>({...p,[k]:to,...(other!==undefined?{[other]:p[k]}:{})}))}}>{LANES5.map((l,r)=><option key={l} value={r}>{l} ({laneFit(HEROES[k],r)})</option>)}</select></label>)}
+  <h2>Instruksi pelatih</h2>{([['Gaya',STYLE,'style'],['Fokus',FOCUS,'focus'],['Gold laner',GOLDPLAN,'gold']] as const).map(([l,o,key])=><label key={key} className="row"><span>{l}</span><select className="bg-slate-900 rounded p-1" value={PLAN[key]} onChange={e=>{PLAN[key]=+e.target.value;redraw(x=>x+1)}}>{o.map((v,n)=><option key={v} value={n}>{v}</option>)}</select></label>)}
+  <h2>Motivasi tim</h2>{SPEECH.map((m,i)=><button key={i} className={`row ${talk===i?'sel':''}`} onClick={()=>setTalk(i)}>{m}</button>)}<h2>Taktik map</h2>{TACTICS.map((t,i)=><button key={t} className={`row ${tac===i?'sel':''}`} onClick={()=>setTac(i)}>{t}</button>)}<button className="btn mt-3" onClick={()=>{PLAN.team=team.name;const p=[0,1].map(s=>LANE.map((_,r)=>list(s,false).find(k=>k>=0&&pos[k]===r)??0));onStart([p[0],arrange(list(1,false))],tac,boost())}}>Mulai game {game}</button></>}
  </>;
 }
