@@ -1,0 +1,174 @@
+import {useEffect,useRef,useState} from 'react';
+import Phaser from 'phaser';
+import {Result,Ev,TACTICS} from './engine';
+import {Avatar,Crest} from './ui';
+import {MAPS} from './data';
+import {sfx,say,stopVoice,isMuted,setMuted} from './sound';
+const BLUE=[36,324],RED=[324,36],COL=[0x45c4ff,0xff5468];
+// Tiga lane sama di semua map; yang berbeda tema, lekuk sungai, dan posisi sarang.
+const LANES=[[BLUE,[40,40],RED],[BLUE,[180,180],RED],[BLUE,[320,320],RED]];
+const THEMES=[
+ {bg:0x14342a,leaf:[0x1f4d36,0x2c6440,0x4d8a43],road:0xb09b6d,edge:0x55492f,water:0x2f8fb8,bend:0,turtle:[255,255],lord:[105,105]},
+ {bg:0x51452a,leaf:[0x6d7134,0x89914a,0xa6a45b],road:0xcbb77c,edge:0x6c5938,water:0x4b9b9b,bend:22,turtle:[105,105],lord:[255,255]},
+ {bg:0x14342a,leaf:[0x1f4d36,0x2c6440,0x4d8a43],road:0xb09b6d,edge:0x55492f,water:0x2f8fb8,bend:-22,turtle:[255,255],lord:[105,105]}];
+// Posisi camp sisi biru; sisi merah dicerminkan terhadap titik tengah.
+const CAMPS:[number,number,string,number][]=[[80,175,'Purple Buff',0x9866ff],[78,235,'Fire Beetle',0xffa23a],[132,170,'Lithowanderer',0x4dffd2],[185,282,'Red Buff',0xff4b3e],[245,295,'Lava Golem',0xc98b5a],[125,285,'Scaled Lizard',0x79d65c],[58,118,'Crab',0xffc857]];
+const campPos=(i:number,side:number)=>side?[360-CAMPS[i][0],360-CAMPS[i][1]]:[CAMPS[i][0],CAMPS[i][1]];
+class Field extends Phaser.Scene{
+ dots:Phaser.GameObjects.Container[]=[];heroes:string[]=[];towers:Phaser.GameObjects.Container[][]=[[],[]];ready?:()=>void;mapId=0;tac=[1,1];jungleCamps:Phaser.GameObjects.Container[]=[];
+ beasts:Record<string,Phaser.GameObjects.Container>={};
+ get theme(){return THEMES[this.mapId]??THEMES[0]}
+ spd=1;over=false;
+ // Setelah base hancur semua gerakan dihentikan.
+ freeze(){this.over=true;this.tweens.pauseAll()}
+ create(){this.cameras.main.setZoom(2).centerOn(180,180);const T=this.theme,g=this.add.graphics(),R=Phaser.Math.Between,V=(x:number,y:number)=>new Phaser.Math.Vector2(x,y);
+  g.fillStyle(T.bg).fillRect(0,0,360,360);
+  for(let i=0;i<650;i++){const x=R(0,360),y=R(0,360),s=R(2,8);g.fillStyle(0x000000,.25).fillCircle(x+2,y+3,s).fillStyle(T.leaf[i%3],.9).fillCircle(x,y,s)}
+  const river=new Phaser.Curves.Spline([V(-10,-10),V(90+T.bend,90-T.bend),V(180,180),V(270-T.bend,270+T.bend),V(370,370)]).getPoints(60);
+  g.lineStyle(44,0x000000,.3).strokePoints(river);g.lineStyle(36,T.water).strokePoints(river);g.lineStyle(14,0xffffff,.13).strokePoints(river);
+  const lane=(l:number[][])=>{const [a,c,b]=l,p=new Phaser.Curves.Path(a[0],a[1]),k=(u:number[])=>[c[0]+(u[0]-c[0])*.25,c[1]+(u[1]-c[1])*.25],m=k(a),n=k(b);p.lineTo(m[0],m[1]);p.quadraticBezierTo(n[0],n[1],c[0],c[1]);p.lineTo(b[0],b[1]);return p.getPoints(24)};
+  for(const [w,c] of [[30,T.edge],[22,T.road]])LANES.forEach(l=>{g.lineStyle(w,c).strokePoints(lane(l))});
+  for(let i=0;i<220;i++){const [x,y]=this.pt(LANES[i%3],Math.random());g.fillStyle(T.edge,.6).fillRect(x+R(-8,8),y+R(-8,8),2,2)}
+  [0,1].forEach(s=>CAMPS.forEach(([,,n,col],i)=>{const [x,y]=campPos(i,s);g.fillStyle(T.edge).fillCircle(x,y,16).fillStyle(0x10251d).fillCircle(x,y,13);
+   for(let k=0;k<7;k++)g.fillStyle(T.leaf[2]).fillCircle(x+Math.cos(k*.9)*18,y+Math.sin(k*.9)*18,4);
+   this.jungleCamps.push(this.add.container(x,y,[this.add.ellipse(0,2,15,11,col),this.add.circle(0,-5,5,col),this.add.circle(-2,-6,1.2,0xffffff),this.add.circle(2,-6,1.2,0xffffff),this.label(0,14,n).setFontSize(6)]))}));
+  (['turtle','lord'] as const).forEach(n=>{const [x,y]=T[n];g.fillStyle(0x0b0b1c,.85).fillCircle(x,y,30).lineStyle(4,T.edge).strokeCircle(x,y,30).lineStyle(2,n==='lord'?0xd36bff:0x4dffd2).strokeCircle(x,y,25);
+   for(let a=0;a<8;a++)g.fillStyle(T.road).fillCircle(x+Math.cos(a*.785)*30,y+Math.sin(a*.785)*30,4);
+   this.beasts[n]=this.beast(n==='lord',x,y);this.label(x,y+38,n==='lord'?'LORD':'TURTLE')});
+  [BLUE,RED].forEach(([x,y],s)=>{g.fillStyle(T.edge).fillCircle(x,y,40).fillStyle(COL[s],.45).fillCircle(x,y,34).lineStyle(3,0xffffff,.7).strokeCircle(x,y,26);this.add.star(x,y,6,8,18,COL[s]).setStrokeStyle(2,0xffffff)});
+  [0,1].forEach(s=>{for(let i=0;i<9;i++){const l=LANES[i%3],t=.14+Math.floor(i/3)*.11,[x,y]=this.pt(l,s?1-t:t);
+    this.towers[s].push(this.add.container(x,y,[this.add.ellipse(0,5,18,8,0x000000,.4),this.add.rectangle(0,0,10,13,0xd8d8e4).setStrokeStyle(2,0x33334a),this.add.triangle(0,-10,0,9,7,0,14,9,COL[s]),this.add.circle(0,0,2.5,COL[s])]))}
+   LANES.forEach(l=>{for(let k=0;k<3;k++){const m=this.add.circle(0,0,3,COL[s]).setStrokeStyle(1,0x000000),o={t:0};this.tweens.add({targets:o,t:.5,duration:6000,delay:k*350,repeat:-1,onUpdate:()=>{const [x,y]=this.pt(l,s?1-o.t:o.t);m.setPosition(x,y)}})}});
+   for(let i=0;i<5;i++){const [x,y]=this.pt(LANES[[0,1,1,2,1][i]],s?.75:.25);this.dots.push(this.add.container(x+(i===4?14:0),y+(i===1?14:0),[this.add.circle(0,0,9,COL[s]).setStrokeStyle(2,0xffffff),this.add.text(0,0,(this.heroes[s*5+i]??'').slice(0,2),{fontSize:'8px',color:'#fff',fontStyle:'bold',resolution:3}).setOrigin(.5),this.label(0,s?-14:14,this.heroes[s*5+i]??'')]).setDepth(3))}});
+  [[66,150],[150,66],[210,294],[294,210],[140,185],[220,175]].forEach(([x,y])=>{for(let k=0;k<9;k++)g.fillStyle(0x6fbf4a).fillTriangle(x-16+k*4-4,y+6,x-16+k*4,y-7-(k%2)*3,x-16+k*4+4,y+6)});
+  this.dots.forEach(d=>d.add([this.add.rectangle(0,11,18,3,0x000000,.7),this.add.rectangle(-9,11,18,3,0x55e06a).setOrigin(0,.5).setName('hp')]));
+  this.ready?.()}
+ // AI: hero yang sedang tidak menjalankan perintah tetap bergerak, menyerang, atau farming.
+ update(time:number){if(this.over)return;this.dots.forEach((d,i)=>{if(this.tweens.isTweening(d)){d.setData('home',null);return}
+  const side=i<5?0:1,h=i%5,home:number[]=d.getData('home')??[d.x,d.y];d.setData('home',home);
+  const hp=d.getByName('hp') as Phaser.GameObjects.Rectangle;hp.scaleX=Math.min(1,hp.scaleX+.002*this.spd);
+  let foe:Phaser.GameObjects.Container|undefined,best=70;this.dots.forEach((o,k)=>{const r=Phaser.Math.Distance.Between(d.x,d.y,o.x,o.y);if((k<5?0:1)!==side&&o.alpha>.5&&r<best){best=r;foe=o}});
+  let x=home[0]+Phaser.Math.Between(-26,26),y=home[1]+Phaser.Math.Between(-26,26);
+  if(foe){if(time>(d.getData('cd')??0)){d.setData('cd',time+Phaser.Math.Between(350,900)/this.spd);this.shot(d,foe,side,h)}
+   const a=Math.atan2(d.y-foe.y,d.x-foe.x)+(Math.random()-.5)*1.4,r=h===0||h===4?18:38;x=foe.x+Math.cos(a)*r;y=foe.y+Math.sin(a)*r}
+  else if(h===1){const k=Phaser.Math.Between(0,CAMPS.length-1);[x,y]=campPos(k,side)}
+  x=Phaser.Math.Clamp(x,12,348);y=Phaser.Math.Clamp(y,12,348);
+  this.tweens.add({targets:d,x,y,duration:Math.max(250,Phaser.Math.Distance.Between(d.x,d.y,x,y)*(foe?14:28))/this.spd,ease:'Sine.easeInOut',onComplete:()=>d.setData('home',home)})})}
+ // Serangan: tebasan untuk hero jarak dekat, proyektil untuk yang lain.
+ shot(from:Phaser.GameObjects.Container,to:Phaser.GameObjects.Container,side:number,h:number){const melee=h===0||h===1;
+  const s=melee?this.add.arc(to.x,to.y,13,0,140,false).setStrokeStyle(3,0xffffff).setAngle(Phaser.Math.Between(0,360)):this.add.circle(from.x,from.y,h===2?4.5:2.8,COL[side]).setStrokeStyle(1,0xffffff);s.setDepth(8);
+  this.tweens.add({targets:s,...(melee?{angle:s.angle+160,alpha:0}:{x:to.x,y:to.y}),duration:240/this.spd,onComplete:()=>{s.destroy();const hp=to.getByName('hp') as Phaser.GameObjects.Rectangle;hp.scaleX=Math.max(.12,hp.scaleX-.09);
+   const t=this.label(to.x+Phaser.Math.Between(-7,7),to.y-10,String(Phaser.Math.Between(80,620))).setFontSize(7).setColor('#ffe27a').setDepth(11);this.tweens.add({targets:t,y:t.y-14,alpha:0,duration:500/this.spd,onComplete:()=>t.destroy()})}})}
+ // Korban tumbang lalu respawn di base.
+ down(side:number){if(this.over)return;const d=this.dots[side*5+Phaser.Math.Between(0,4)];this.time.delayedCall(900/this.spd,()=>{const t=this.label(d.x,d.y,'💀').setFontSize(14).setDepth(12);this.tweens.add({targets:t,y:t.y-20,alpha:0,duration:900/this.spd,onComplete:()=>t.destroy()});
+  const [bx,by]=side?RED:BLUE;this.tweens.killTweensOf(d);d.setPosition(bx,by).setAlpha(.35).setData('home',[bx,by]);(d.getByName('hp') as Phaser.GameObjects.Rectangle).scaleX=1;this.time.delayedCall(1200/this.spd,()=>d.setAlpha(1))})}
+ label(x:number,y:number,t:string){return this.add.text(x,y,t,{fontSize:'9px',color:'#fff',stroke:'#000',strokeThickness:3,resolution:3}).setOrigin(.5)}
+ pt(l:number[][],t:number){const k=t<.5?0:1,u=t*2-k;return [0,1].map(j=>l[k][j]+(l[k+1][j]-l[k][j])*u)}
+ // Monster orisinal: naga bersayap (Lord) dan penyu kristal (Turtle).
+ beast(lord:boolean,x:number,y:number){const g=this.add.graphics();
+  if(lord){g.fillStyle(0x4a1d7a);[-1,1].forEach(d=>g.fillTriangle(d*5,-4,d*27,-18,d*20,8).fillTriangle(d*8,2,d*24,6,d*10,13));
+   g.fillStyle(0x8b3fd1).fillEllipse(0,4,22,24).fillCircle(0,-9,9);g.fillStyle(0xffc43d);[-1,1].forEach(d=>g.fillTriangle(d*3,-14,d*13,-27,d*9,-11));g.fillStyle(0xff4df0).fillCircle(0,5,5).fillStyle(0xffffff).fillCircle(-3,-10,2).fillCircle(3,-10,2)}
+  else{g.fillStyle(0x2f9c83);[[-14,-8],[14,-8],[-14,12],[14,12]].forEach(([a,b])=>g.fillEllipse(a,b,11,8));g.fillCircle(0,-17,7);g.fillStyle(0x1f6f63).fillEllipse(0,2,30,28);g.lineStyle(1.5,0x8ff5d8).strokeCircle(0,2,7);for(let a=0;a<6;a++)g.lineBetween(Math.cos(a*1.05)*7,2+Math.sin(a*1.05)*7,Math.cos(a*1.05)*14,2+Math.sin(a*1.05)*13);
+   g.fillStyle(0x7ffcff);[-8,0,8].forEach(a=>g.fillTriangle(a-3,-6,a,-17,a+3,-6));g.fillStyle(0xffffff).fillCircle(-3,-19,1.5).fillCircle(3,-19,1.5)}
+  const c=this.add.container(x,y,[g]).setDepth(2);this.tweens.add({targets:g,y:-3,duration:800,yoyo:true,repeat:-1});return c}
+ monster(e:Ev,speed:number){
+  const lord=e.type==='lord'||e.type==='lordPush'||e.type==='lordDefense',n=lord?'lord':'turtle',[x,y]=this.theme[n],body=this.beasts[n];
+  if(e.type==='lord') { body.setPosition(x,y).setVisible(true).setDepth(6);return; }
+  if(e.type==='lordDefense') { body.setVisible(false);const enemy=e.side;this.dots.forEach((d,i)=>{const side=i<5?0:1,h=i%5;if(side===enemy){const a=h*Math.PI*2/5;this.tweens.add({targets:d,x:x+Math.cos(a)*18,y:y+Math.sin(a)*18,duration:500/speed})}});for(let k=0;k<10;k++){const hit=this.add.circle(x+Phaser.Math.Between(-18,18),y+Phaser.Math.Between(-18,18),4,0xffe27a).setDepth(9);this.tweens.add({targets:hit,alpha:0,scale:2,duration:450/speed,onComplete:()=>hit.destroy()})}return; }
+  if(e.type==='lordPush'){
+   const lane=LANES[e.lane],enemy=1-e.side,step=e.pushIndex??0;
+   // Tiga turret pada satu lane: outer (dekat river), inner, lalu base turret (dekat base).
+   const targetT=enemy===0?.36-step*.11:.64+step*.11;
+   const [tx,ty]=this.pt(lane,targetT),towerIndex=e.lane+(2-step)*3,tower=this.towers[enemy][towerIndex];
+   body.setVisible(true).setDepth(7);
+   for(let j=0;j<5;j++){const m=this.add.circle(body.x+(j-2)*7,body.y+14,3.5,COL[e.side]).setStrokeStyle(1,0xffffff).setDepth(6);this.tweens.add({targets:m,x:tx+(j-2)*7,y:ty+8,delay:j*90/speed,duration:1900/speed,onComplete:()=>this.time.delayedCall(900/speed,()=>m.destroy())})}
+   // Tim bertahan menembaki Lord.
+   for(let j=0;j<10;j++){const hit=this.add.star(tx+Phaser.Math.Between(-12,12),ty-10+Phaser.Math.Between(-12,12),4,2,7,0xffe27a).setDepth(9).setAlpha(0);this.tweens.add({targets:hit,alpha:{from:1,to:0},scale:2,delay:(1900+j*110)/speed,duration:250/speed,onComplete:()=>hit.destroy()})}
+   this.tweens.add({targets:body,x:tx,y:ty-10,duration:1900/speed,ease:'Sine.easeInOut',onComplete:()=>{
+    // Lord memukul turret beberapa kali sebelum turret dihancurkan.
+    let hitNo=0;const hit=()=>{if(hitNo>=3){if(tower){tower.setAlpha(.12);tower.setScale(.7)}return;}const fx=this.add.circle(tx,ty-7,12,0xffd166,.85).setDepth(9);this.tweens.add({targets:fx,scale:2.3,alpha:0,duration:300/speed,onComplete:()=>fx.destroy()});if(tower)tower.setAlpha(hitNo===2?.12:.65);hitNo++;this.time.delayedCall(360/speed,hit)};hit();
+   }});
+   // Lima pemain pengawal ikut bergerak di belakang Lord, tidak teleport ke lane lain.
+   this.dots.forEach((d,i)=>{const side=i<5?0:1;const h=i%5,dir=side===e.side?1:-1;this.tweens.add({targets:d,x:tx+(h-2)*9,y:ty+dir*(18+Math.abs(h-2)*5),duration:1900/speed})});
+   return;
+  }
+  const hp=this.add.rectangle(x-24,y-34,48,5,0x55e06a).setOrigin(0,.5).setDepth(4);
+  this.tweens.add({targets:hp,scaleX:0,duration:1400/speed});this.tweens.add({targets:body,x:x+4,duration:70/speed,yoyo:true,repeat:9});
+  this.time.delayedCall(1500/speed,()=>hp.destroy());
+ }
+ // Samakan map dengan data game, termasuk setelah lewati atau replay.
+ sync(past:Ev[]){this.towers.flat().forEach(t=>t.setAlpha(1).setScale(1));past.forEach(e=>{if(e.type==='turret'||e.type==='lordPush')this.towers[1-e.side][e.lane+(2-(e.pushIndex??0))*3]?.setAlpha(.12).setScale(.7)})}
+ show(e:Ev,speed:number){
+  this.over=false;this.tweens.resumeAll();this.spd=speed;this.dots.forEach(d=>{this.tweens.killTweensOf(d);d.setData('home',null).setAlpha(1)});
+  // Kamera sinematik: zoom ke lokasi aksi.
+  const hot=['fight','gank','turtle','lord','lordDefense'].includes(e.type),focus=e.type==='turtle'||e.type==='lord'||e.type==='lordDefense'?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.side?.35:.65),cam=this.cameras.main;
+  cam.pan(hot?Phaser.Math.Clamp(focus[0],105,255):180,hot?Phaser.Math.Clamp(focus[1],105,255):180,500/speed,'Sine.easeInOut',true);cam.zoomTo(hot?2.8:2,500/speed,'Sine.easeInOut',true);
+  if(e.streak)cam.shake(400/speed,.008);
+  if(e.type==='fight'||e.type==='gank')this.down(1-e.side);
+  // Objektif yang sudah dikalahkan atau selesai push hilang dari map.
+  if(!['lord','lordPush','lordDefense'].includes(e.type))this.beasts.lord?.setVisible(false);
+  this.beasts.turtle?.setVisible(e.type==='turtle'||e.min<=10);if(e.type==='turtle')this.time.delayedCall(1500/speed,()=>this.beasts.turtle.setVisible(false));
+ const obj=e.type==='turtle'||e.type==='lord',front=this.pt(LANES[e.lane],e.side?.35:.65),all=e.type==='fight'||obj||e.type==='base'||e.type==='lordPush'||e.type==='lordDefense';
+  this.dots.forEach((d,i)=>{const h=i%5,side=i<5?0:1;let p=this.pt(LANES[[0,1,1,2,1][h]],side?.6:.4);
+   if(e.type==='jungle'){if(side===e.side&&h===1){const k=Math.max(0,CAMPS.findIndex(c=>e.text.includes(c[2]))),[cx,cy]=campPos(k,side),camp=this.jungleCamps[side*CAMPS.length+k];p=[cx,cy+12];this.tweens.add({targets:camp,x:cx+3,duration:60/speed,delay:500/speed,yoyo:true,repeat:5,onComplete:()=>{camp.setAlpha(.2);this.time.delayedCall(3000/speed,()=>camp.setAlpha(1))}})}else if(side===e.side){p=[p[0]+(h-2)*5,p[1]+12]}}
+   else if(e.type==='fight'?[[1,2,4],[1,3,4],[0,1,2,4],[1,2,4]][this.tac[side]].includes(h):all||h===1||h===4){const c=obj?this.theme[e.type as 'lord']:e.type==='base'?(e.side?[58,302]:[302,58]):front,a=(side?-.8:2.35)+(h-2)*.55,r=obj?44:30;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
+   d.setAlpha(1);
+   if(e.ambush&&side===e.side&&(h===1||h===4)){const bush=[[[66,150],[150,66]],[[140,185],[220,175]],[[210,294],[294,210]]][e.lane][side];d.setAlpha(.35);
+    this.tweens.add({targets:d,x:bush[0]+(h===1?-6:6),y:bush[1],duration:300/speed,onComplete:()=>this.tweens.add({targets:d,x:p[0],y:p[1],delay:450/speed,duration:150/speed,onStart:()=>d.setAlpha(1)})});return}
+   this.tweens.add({targets:d,x:p[0],y:p[1],duration:500/speed})});
+  if(obj||e.type==='lordPush'||e.type==='lordDefense')this.monster(e,speed);
+  if(e.type==='fight'||e.type==='gank'||e.type==='lordDefense')for(let i=0;i<14;i++){const s=this.add.star(front[0]+Phaser.Math.Between(-22,22),front[1]+Phaser.Math.Between(-22,22),4,2,10,[0xffe27a,0x45c4ff,0xff5468][i%3]).setDepth(5);this.tweens.add({targets:s,alpha:0,scale:2,delay:i*50/speed,duration:450/speed,onComplete:()=>s.destroy()})}
+  if(e.type==='base'){const [bx,by]=e.side?BLUE:RED;for(let i=0;i<30;i++){const f=this.add.circle(bx+Phaser.Math.Between(-28,28),by+Phaser.Math.Between(-28,28),7,[0xffd166,0xff6a3d,0xffffff][i%3]).setDepth(10);this.tweens.add({targets:f,alpha:0,scale:3,delay:(600+i*50)/speed,duration:500/speed,onComplete:()=>f.destroy()})}
+   this.time.delayedCall(1900/speed,()=>this.add.circle(bx,by,36,0x111111,.85).setDepth(2));this.cameras.main.shake(900/speed,.006)}
+  if(e.type==='turret'){const enemy=1-e.side,index=e.lane+(2-(e.pushIndex??0))*3;this.towers[enemy][index]?.setAlpha(.12)}
+  if(e.type==='lordPush'){const enemy=1-e.side,index=e.lane+(2-(e.pushIndex??0))*3;this.towers[enemy][index]?.setAlpha(.12)}
+ }
+}
+export default function Match({result,names,heroes,players,mapId=0,tac,onDone,onTactic,spectate,chat}:{chat?:(e:{type:string})=>any;spectate?:boolean;onTactic?:(t:number,min:number)=>void;tac:number[];heroes:string[];players:string[][];mapId?:number;result:Result;names:string[];onDone:()=>void}){
+ const box=useRef<HTMLDivElement>(null),scene=useRef<Field|null>(null);
+ const [i,setI]=useState(0),[speed,setSpeed]=useState(1),[hl,setHl]=useState(false),[ready,setReady]=useState(false),[pause,setPause]=useState('');
+ const [lag]=useState(()=>Math.random()<.35?3+Math.floor(Math.random()*6):-1),lagDone=useRef(false);
+ useEffect(()=>{const f=new Field('f');f.heroes=heroes;f.mapId=mapId;f.tac=tac;f.ready=()=>setReady(true);scene.current=f;const game=new Phaser.Game({type:Phaser.AUTO,width:720,height:720,parent:box.current!,scene:f,scale:{mode:Phaser.Scale.FIT}});return()=>game.destroy(true)},[]);
+ const [tab,setTab]=useState(0);
+ const talked=useRef(false),[now,setNow]=useState(tac[0]);
+ const list=hl?result.events.filter(e=>['fight','jungle','turtle','lord','lordPush','lordDefense','base'].includes(e.type)):result.events;
+ const idx=Math.min(i,list.length-1),e=list[idx],end=idx===list.length-1;
+ useEffect(()=>{if(ready){const all=result.events.filter(x=>x.game===e.game);scene.current!.sync(all.slice(0,all.indexOf(e)));scene.current!.show(e,speed)}},[e,ready]);
+ const [over,setOver]=useState(false),[mute,setMute]=useState(isMuted);
+ // Caster dan efek suara mengikuti kejadian di layar.
+ useEffect(()=>{if(!ready)return;const team=names[e.side],first=result.events.find(x=>x.game===e.game&&(x.type==='gank'||x.type==='fight'))===e;
+  if(e.type==='base'){sfx.boom();say(`Base hancur! ${team} menutup game!`)}
+  else if(e.streak){sfx.kill(4);say(e.streak==='EPIC COMEBACK'?'Epic comeback!':e.streak.toLowerCase()+'!','en-US')}
+  else if(first){sfx.kill();say('First blood!','en-US')}
+  else if(e.type==='fight'){sfx.hit();say(e.text.startsWith('WAR')?`War penentuan! ${team} unggul!`:`Team fight! ${team} dapat kill!`)}
+  else if(e.type==='gank'){sfx.kill();say(e.ambush?'Ambush dari semak!':`Gank dari ${team}!`)}
+  else if(e.type==='turtle'){sfx.objective();say(`Turtle diamankan ${team}`)}
+  else if(e.type==='lord'){sfx.objective();say(`Lord diambil ${team}!`)}
+  else if(e.type==='lordPush'){sfx.hit();say('Lord menyerang turret!')}
+  else if(e.type==='lordDefense'){sfx.hit();say(`Defense bagus dari ${team}!`)}
+  else if(e.type==='turret'){sfx.boom();say('Turret hancur!')}},[e,ready]);
+ useEffect(()=>{if(!over)return;const win=result.winner===0;if(win)sfx.victory();else sfx.defeat();say(win?'Victory!':'Defeat!','en-US')},[over]);
+ useEffect(()=>{if(pause)stopVoice()},[pause]);
+ useEffect(()=>stopVoice,[]);
+ useEffect(()=>{setOver(false);if(!end||!ready)return;const t=setTimeout(()=>{scene.current!.freeze();setOver(true)},2700/speed);return()=>clearTimeout(t)},[end,e,ready]);
+ useEffect(()=>{if(!ready)return;const s=scene.current!.scene;if(pause)s.pause();else s.resume()},[pause,ready]);
+ useEffect(()=>{if(idx===lag&&!lagDone.current){lagDone.current=true;setPause('Technical pause: koneksi salah satu pemain tidak stabil.')}},[idx]);
+ useEffect(()=>{if(onTactic&&e.min>=10&&!talked.current&&!end){talked.current=true;setPause('Diskusi tengah game: pertahankan atau ganti taktik?')}},[idx]);
+ useEffect(()=>{if(end||pause||!ready)return;const t=setTimeout(()=>setI(idx+1),(e.type==='lord'?2200:e.type==='lordPush'?3000:e.type==='lordDefense'?1800:e.type==='turtle'?2000:e.type==='jungle'?1600:1100)*2.2/speed);return()=>clearTimeout(t)},[idx,speed,end,pause,ready]);
+ return <div>
+  <div className="panel mb-2"><div className="flex items-center justify-between gap-2"><b>{MAPS[mapId]?.name??MAPS[0].name}</b><small>Best of 3 · Map pertandingan</small></div><p className="text-xs opacity-70">{MAPS[mapId]?.desc}</p><p className="text-xs font-bold text-amber-300">Skor seri: {result.gameScores?.slice(0,end?undefined:-1).filter(g=>g[0]===1).length??0} - {result.gameScores?.slice(0,end?undefined:-1).filter(g=>g[1]===1).length??0} (BO3)</p></div>
+  <div className="panel flex justify-between items-center num text-2xl"><span className="text-sky-400 w-2/5">{names[0]} <b className="text-4xl">{e.kills[0]}</b></span><span>GAME {e.game??1} · {Math.floor(e.min)}:00</span><span className="text-rose-400 w-2/5 text-right"><b className="text-4xl">{e.kills[1]}</b> {names[1]}</span></div>
+  <div className="relative my-2"><div ref={box} className="w-full aspect-square"/>{e.streak&&!end&&<div className="absolute inset-x-0 top-6 text-center pointer-events-none"><b className="num text-5xl text-amber-300 bg-black/70 rounded-xl px-4 py-1">{e.streak}!</b></div>}{end&&over&&!pause&&<div className="absolute inset-0 grid place-items-center bg-black/65 rounded-xl pointer-events-none"><div className="text-center bg-slate-950/90 border border-amber-400 rounded-2xl px-8 py-6 shadow-2xl"><div className="text-4xl font-black tracking-widest" style={{color:result.winner===0?'#55e6a5':'#ff657c'}}>{result.winner===0?'VICTORY':'DEFEATED'}</div><p className="text-sm mt-2">{result.winner===0?names[0]:names[1]} memenangkan game ini · {Math.floor(e.min)} menit</p></div></div>}{pause&&<div role="alertdialog" className="absolute inset-0 bg-black/70 grid place-content-center text-center p-6"><b className="num text-4xl">PAUSE</b><p className="my-3">{pause}</p>{onTactic&&!pause.startsWith('Technical')&&TACTICS.map((t,k)=><button key={t} className={`row ${now===k?'sel':''}`} onClick={()=>{setNow(k);scene.current!.tac=[k,tac[1]];onTactic(k,e.min+1)}}>{t}</button>)}<button className="btn" onClick={()=>setPause('')}>Lanjutkan pertandingan</button></div>}</div>
+  {chat?.(e)}
+  <p className="text-center text-sm">Turret tersisa: {e.towers[0]} - {e.towers[1]}</p>
+  <p className="row min-h-14 text-amber-300" aria-live="polite">{e.text}</p>
+  <div className="flex gap-1">{names.map((n,s)=><button key={s} className={`row justify-center! ${tab===s?'sel':''}`} onClick={()=>setTab(s)}>{n}</button>)}</div>
+  <table className="w-full text-xs my-1"><thead><tr className="text-left text-slate-400"><th>Posisi</th><th>Pemain</th><th>Hero</th><th>Tugas</th></tr></thead><tbody>{players[tab]?.map((p,n)=>{const mine=e.side===tab,task=e.type==='lordPush'?(mine?'Kawal Lord':'Serang Lord'):e.type==='lord'||e.type==='turtle'?(mine?'Ambil objektif':'Kontes'):e.type==='lordDefense'?'Defense':e.type==='jungle'&&n===1&&mine?'Jungling':e.type==='fight'?'Team fight':e.type==='gank'&&mine&&(n===1||n===4)?'Gank':n===1?'Rotasi':n===4?'Roaming':'Farming';
+   return <tr key={p} className="border-t border-slate-700"><td className="py-1 font-bold text-teal-300">{['EXP','JGL','MID','GOLD','ROAM'][n]}</td><td><span className="flex items-center gap-1"><Avatar name={p} team={names[tab]} size={24}/>{p}</span></td><td className="text-amber-300">{heroes[tab*5+n]}</td><td>{task}</td></tr>})}</tbody></table>
+  <div className="flex gap-1 my-2">{[1,2,4].map(s=><button key={s} className={`row justify-center! ${speed===s?'sel':''}`} onClick={()=>setSpeed(s)}>{s}x</button>)}
+   <button className="row justify-center!" onClick={()=>setPause('Pause taktis diminta oleh manajer.')}>Pause</button>
+   <button className={`row justify-center! ${hl?'sel':''}`} onClick={()=>{setHl(!hl);setI(0)}}>Highlight</button>
+   <button className="row justify-center!" onClick={()=>setI(0)}>Replay</button>
+   <button className="row justify-center!" aria-pressed={!mute} onClick={()=>{setMuted(!mute);setMute(!mute)}}>{mute?'Suara mati':'Suara aktif'}</button></div>
+  <button className="btn" onClick={()=>end?onDone():setI(list.length-1)}>{end?([0,1].some(k=>(result.gameScores?.filter(g=>g[k]===1).length??0)>=2)?(spectate?'Laga selesai, lanjut':onTactic?'Selesai scrim':'Lanjut ke ruang ganti'):(spectate?'Draft berikutnya':'Draft game berikutnya')):'Lewati ke hasil'}</button>
+ </div>}
