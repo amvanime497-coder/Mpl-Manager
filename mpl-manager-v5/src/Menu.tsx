@@ -7,7 +7,7 @@ export default function Menu({load,onLoad,onStart,onDelete}:{load:(s:number)=>Sa
  const saves=[1,2,3].map(s=>({s,d:load(s)})),used=saves.filter(x=>x.d),free=saves.find(x=>!x.d);
  const back=(to:string)=><button className="text-sky-300" onClick={()=>setStep(to)}>Kembali</button>;
  const big=(t:string,sub:string,on:()=>void,off=false)=><button disabled={off} className="panel w-full text-left my-2" onClick={on}><b className="num text-2xl block">{t}</b><small>{sub}</small></button>;
- if(step==='home')return <><div className="text-center py-10"><div className="flex justify-center gap-2 mb-4">{LEAGUES[0].teams.slice(0,5).map(n=><Crest key={n} name={n}/>)}</div><h1 className="!text-6xl">MPL Manager</h1><p>Bangun dinasti Land of Dawn Anda</p></div>
+ if(step==='home')return <><div className="text-center py-10"><div className="flex justify-center gap-2 mb-4">{LEAGUES[0].teams.slice(0,5).map(n=><Crest key={n} name={n}/>)}</div><h1 className="!text-6xl">MRL Manager</h1><p>Bangun dinasti Land of Dawn Anda</p></div>
   {used[0]&&big('Lanjutkan',`${used[0].d!.teams[used[0].d!.me].name}, musim ${used[0].d!.season}`,()=>onLoad(used[0].s))}
   {big('Karier baru',free?'Buat profil manajer dan pilih klub':'Semua slot terisi, hapus satu dulu',()=>{setSlot(free!.s);setStep('profile')},!free)}
   {big('Muat karier',`${used.length} dari 3 slot terisi`,()=>setStep('load'),!used.length)}
