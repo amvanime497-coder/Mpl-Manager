@@ -17,6 +17,9 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
  const teamRating=(side:number)=>{const ps=lineup(side),avg=ps.reduce((v,p)=>v+ovr(p),0)/5;const roles=ps.filter(p=>['EXP','Jungler','Mid','Gold','Roamer'].includes(p.role)).length;return avg+(roles===5?1.3:-1.5)+(COACHES[T[side].coach??0]?.boost??0)+(T[side].bonus??0)};
  const strength=(side:number,min:number)=>{let v=teamRating(side);lineup(side).forEach((p,i)=>{const h=HEROES[picks[side][i]??autoPick([],i)];v+=(h.power-80)*.075+((p.cond??90)-90)*.035+((p.morale??70)-70)*.025;if(picks[1-side]?.some(j=>counters(h,HEROES[j])))v+=.35});const t=tc(side,min);if(canEpic&&min>=14&&kills[1-side]-kills[side]>=8)v+=1.5;if(t===0)v+=min>=8?.8:0;if(t===2)v+=min<12?-.5:1.2;if(t===3)v+=min<14?1.2:-.6;const pl:number[]=(T[side] as any).plan??[];v+=(pl[0]??0)*.6+(pl[4]??0)*.6;if(min<=10)v+=(pl[1]??0)*1.2;if(lordCount>0)v+=(pl[2]??0)*1.2;if(kills[1-side]>kills[side])v+=(pl[3]??0)*1.2;return v+gold[side]*.018};
  const duel=(min:number,bonus=[0,0])=>{const d=(strength(0,min)+bonus[0])-(strength(1,min)+bonus[1]);const chance=Math.max(.12,Math.min(.88,1/(1+Math.exp(-d/13))));return rnd()<chance?0:1};
+ // Perintah dari ruang ganti untuk tim kita (side 0).
+ const orders:string[]=(a as any).orders??[],has=(x:string)=>orders.includes(x),said=new Set<string>();
+ const NOTE:Record<string,[Ev['type'],string]>={lord:['lord','kumpul di pit Lord'],turtle:['turtle','rotasi ambil Turtle'],guard:['gank','Roamer menjaga teman'],ambush:['gank','menyergap dari semak'],kill:['fight','kejar kill'],farm:['jungle','farming camp'],base:['base','langsung hancurkan base']};
  const lanes=['EXP','Mid','Gold'];let min=1,lordCount=0,comeback=false;
  // Durasi diacak 14-30 menit. Kalau kekuatan tim jomplang, game cenderung lebih cepat.
  let duration=14+Math.floor(rnd()*17);
@@ -32,26 +35,26 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
   const open=[0,1,2].filter(i=>laneTowers[e][i]===max),l=open[Math.floor(rnd()*open.length)],tier=3-max,lord=lordBy===s;if(lord)lordBy=-1;
   laneTowers[e][l]--;towers[e]--;gold[s]+=1.7;
   add(s,lord?'lordPush':'turret',`${lord?'Lord dan ':''}${T[s].name} menghancurkan turret ${['outer','inner','base'][tier]} di ${lanes[l]} lane`,l,{pushIndex:tier});return l};
- const add=(side:number,type:Ev['type'],text:string,lane:number,extra:Partial<Ev>={})=>events.push({min,side,type,text,lane,kills:[...kills],towers:[...towers],...extra});
+ const add=(side:number,type:Ev['type'],text:string,lane:number,extra:Partial<Ev>={})=>{const k=side===0?orders.find(o=>NOTE[o]?.[0]===type&&!said.has(o)):undefined;if(k){said.add(k);text=`Sesuai instruksi (${NOTE[k][1]}): ${text}`}events.push({min,side,type,text,lane,kills:[...kills],towers:[...towers],...extra})};
  // Turret outer baru bisa jatuh menit 4, inner menit 8, base turret menit 12.
  const unlock=[4,8,12];
  while(min<siegeStart){
   const lane=Math.floor(rnd()*3),roll=rnd();
   // Farming jungle adalah aktivitas rutin, bukan setiap menit team fight.
   const type:Ev['type']=min<3?'farm':roll<.34?'jungle':roll<.44?'gank':roll<.52?'fight':roll<.69?'turret':min<=10&&roll<.82?'turtle':'farm';
-  const s=duel(min),hero=Math.floor(rnd()*5),p=T[s].players[hero];let text='';
+  const s=duel(min,type==='turtle'?[has('turtle')?12:0,has('noturtle')?12:0]:type==='gank'&&(has('guard')||has('ambush'))?[10,0]:[0,0]),hero=Math.floor(rnd()*5),p=T[s].players[hero];let text='';
   if(type==='farm'){gold[s]+=.7;text=`${T[s].name} mengamankan minion wave di ${lanes[lane]} lane`;add(s,type,text,lane)}
   if(type==='jungle'){const j=jungler(s),camps=['Purple Buff','Red Buff','Lithowanderer','Fire Beetle','Lava Golem','Scaled Lizard','Crab'];const camp=camps[Math.floor(rnd()*camps.length)];gold[s]+=1.15;score[j.name]=(score[j.name]||0)+.5;text=`${j.name} (${T[s].name}) melakukan jungling dan mengamankan ${camp}`;add(s,type,text,lane)}
-  if(type==='gank'){kills[s]++;gold[s]+=1;const j=jungler(s);const ambush=rnd()<(tc(s,min)===3?.8:.2);text=ambush?`AMBUSH! ${j.name} muncul dari semak di ${lanes[lane]} lane`:`${j.name} melakukan rotasi dan gank di ${lanes[lane]} lane`;score[j.name]=(score[j.name]||0)+1;add(s,type,text,lane,{ambush})}
+  if(type==='gank'){kills[s]++;gold[s]+=1;const j=jungler(s);const ambush=rnd()<(s===0&&has('ambush')?.95:tc(s,min)===3?.8:.2);text=ambush?`AMBUSH! ${j.name} muncul dari semak di ${lanes[lane]} lane`:`${j.name} melakukan rotasi dan gank di ${lanes[lane]} lane`;score[j.name]=(score[j.name]||0)+1;add(s,type,text,lane,{ambush})}
   if(type==='fight'){const epic=canEpic&&!comeback&&min>=12&&kills[1-s]-kills[s]>=8;if(epic){comeback=true;gold[s]+=8;kills[s]+=3;}const x=rnd(),k=x<.03?5:x<.12?4:x<.28?3:x<.58?2:1,streak=['','','DOUBLE KILL','TRIPLE KILL','MANIAC','SAVAGE'][k];kills[s]+=k+Math.floor(rnd()*3);kills[1-s]+=Math.floor(rnd()*3);gold[s]+=1.5;text=streak?`${streak}! ${p.name} (${T[s].name}) di ${lanes[lane]} lane`:`${p.name} mendapat kill di team fight ${lanes[lane]} lane`;score[p.name]=(score[p.name]||0)+k*2;add(s,type,epic?`EPIC COMEBACK! ${T[s].name} membalikkan keadaan lewat war di ${lanes[lane]} lane`:text,lane,{streak:epic?'EPIC COMEBACK':streak})}
   if(type==='turtle'){gold[s]+=1.8;kills[s]+=2;kills[1-s]+=1;text=`${T[s].name} mengamankan Turtle`;add(s,type,text,lane)}
   if(type==='turret'){text=`${T[s].name} menekan pertahanan lawan`;add(s,'farm',text,lane)}
   if(min>=7&&min%6===1&&type!=='turtle'&&type!=='turret'){
    // Lord hanya bergerak di satu lane. Tim lawan dapat melakukan defense sebelum turret terkena hit.
-   lordCount++;const lordLane=lane,enemy=1-s;gold[s]+=2.5;kills[s]+=3+Math.floor(rnd()*3);kills[1-s]+=Math.floor(rnd()*3);const lordWinner=duel(min,[1.8,1.8]);
-   add(s,'lord',`${T[s].name} mengamankan Lord setelah perebutan objektif`,lordLane);
-   if(lordWinner!==s){add(enemy,'lordDefense',`${T[enemy].name} berhasil mengusir Lord dari area pit sebelum push`,lordLane);}
-   else lordBy=s;
+   lordCount++;const L=has('lord')?duel(min,[14,0]):has('skiplord')?duel(min,[0,14]):s,lordLane=lane,enemy=1-L;gold[L]+=2.5;kills[L]+=3+Math.floor(rnd()*3);kills[1-L]+=Math.floor(rnd()*3);const lordWinner=duel(min,[1.8,1.8]);
+   add(L,'lord',`${T[L].name} mengamankan Lord setelah perebutan objektif`,lordLane);
+   if(lordWinner!==L){add(enemy,'lordDefense',`${T[enemy].name} berhasil mengusir Lord dari area pit sebelum push`,lordLane);}
+   else lordBy=L;
   }
   if(slots.includes(min)){const x=duel(min);if(towers[1-x]>3)breakTurret(x)}
   min++;
@@ -61,6 +64,7 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
  const w=towers[0]===towers[1]?duel(siegeStart):towers[0]>towers[1]?0:1,e=1-w;let l=Math.floor(rnd()*3);
  kills[w]+=3;kills[e]+=Math.floor(rnd()*2);gold[w]+=2;
  const star=lineup(w)[Math.floor(rnd()*5)];score[star.name]=(score[star.name]||0)+3;
+ if(w===0){if(has('kill'))kills[0]+=5;if(has('farm')){gold[0]+=3;duration+=3}if(has('base'))duration=Math.max(siegeStart+3,duration-3)}
  add(w,'fight',`WAR PENENTUAN! ${T[w].name} memenangkan team fight dan mulai mengepung ${lanes[l]} lane`,l);
  const left=towers[e],span=duration-1-siegeStart;
  for(let k=0;k<left;k++){min=siegeStart+1+Math.floor(k*span/left);l=breakTurret(w)}
