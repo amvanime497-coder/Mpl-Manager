@@ -1,41 +1,25 @@
+import {artUrl} from './art';
 import {useEffect,useMemo,useState} from 'react';
 import {HEROES,Team} from './data';
 import {TACTICS} from './engine';
 import {heroPool,USE} from './Analisis';
 import {Avatar,Crest} from './ui';
 const FORMAT={
- 'MPL':'bF bS bF bS bF bS pF pS pS pF pF pS bS bF bS bF pS pF pF pS',
+ 'MRL':'bF bS bF bS bF bS pF pS pS pF pF pS bS bF bS bF pS pF pF pS',
  '1-2-2':'bF bS bS bF bF bS bS bF bF bS pF pS pS pF pF pS pS pF pF pS'};
 const SPEECH=['Tenang, kita masih bisa balikkan keadaan.','Jangan lengah, tutup seri ini.','Main lepas, percaya sama draft kita.'];
 const LANE=['EXP','Jungler','Mid','Gold','Roamer'];
 
-// Portrait asli hero MLBB dari koleksi gambar hero. Nama file dipetakan eksplisit
-// agar tidak bergantung pada API Wiki yang sebelumnya gagal dimuat di browser.
-const HERO_PORTRAITS:Record<string,string>={
- 'Miya':'Miya - Hero011.png','Balmond':'Balmond - Hero021.png','Saber':'Saber - Hero031.png','Alice':'Alice - Hero041.png','Nana':'Nana - Hero051.png','Tigreal':'Tigreal - Hero061.png','Alucard':'Alucard - Hero071.png','Karina':'Karina - Hero081.png','Akai':'Akai - Hero091.png','Franco':'Franco - Hero101.png','Bane':'Bane - Hero111.png','Bruno':'Bruno - Hero121.png','Clint':'Clint - Hero131.png','Rafaela':'Rafaela - Hero141.png','Eudora':'Eudora - Hero151.png','Zilong':'Zilong - Hero161.png','Fanny':'Fanny - Hero171.png','Layla':'Layla - Hero181.png','Minotaur':'Minotaur - Hero191.png','Lolita':'Lolita - Hero201.png','Hayabusa':'Hayabusa - Hero211.png','Freya':'Freya - Hero221.png','Gord':'Gord - Hero231.png','Natalia':'Natalia - Hero241.png','Kagura':'Kagura - Hero251 (Revamped).png','Chou':'Chou - Hero261.png','Sun':'Sun - Hero271.png','Alpha':'Alpha - Hero281.png','Ruby':'Ruby - Hero291.png','Yi Sun-shin':'Yi Sun-shin - Hero301.png','Moskov':'Moskov - Hero311.png','Johnson':'Johnson - Hero321.png','Cyclops':'Cyclops - Hero331.png','Estes':'Estes - Hero341.png','Hilda':'Hilda - Hero351.png','Aurora':'Aurora - Hero361.png','Lapu-Lapu':'Lapu-Lapu - Hero371.png','Vexana':'Vexana - Hero381.png','Roger':'Roger - Hero391.png','Karrie':'Karrie - Hero401.png','Gatotkaca':'Gatotkaca - Hero411.png','Harley':'Harley - Hero421.png','Irithel':'Irithel - Hero431.png','Grock':'Grock - Hero441.png','Argus':'Argus - Hero451.png','Odette':'Odette - Hero461 (Revamped).png','Lancelot':'Lancelot - Hero471 (Revamped).png','Diggie':'Diggie - Hero481.png','Hylos':'Hylos - Hero491.png','Zhask':'Zhask - Hero501.png','Helcurt':'Helcurt - Hero511.png','Pharsa':'Pharsa - Hero521.png','Lesley':'Lesley - Hero531.png','Jawhead':'Jawhead - Hero541.png','Angela':'Angela - Hero551.png','Gusion':'Gusion - Hero561.png','Valir':'Valir - Hero571.png','Martis':'Martis - Hero581.png','Uranus':'Uranus - Hero591.png','Hanabi':'Hanabi - Hero601.png',"Chang'e":"Chang'e - Hero611.png",'Kaja':'Kaja - Hero621.png','Selena':'Selena - Hero631.png','Aldous':'Aldous - Hero641 .png','Claude':'Claude - Hero651.png','Vale':'Vale - Hero661.png','Leomord':'Leomord - Hero671.png','Lunox':'Lunox - Hero681.png','Hanzo':'Hanzo - Hero691.png','Belerick':'Belerick - Hero701.png','Kimmy':'Kimmy - Hero711.png','Thamuz':'Thamuz - Hero721.png','Harith':'Harith - Hero731.png','Minsitthar':'Minsitthar - Hero741.png','Kadita':'Kadita - Hero751.png','Faramis':'Faramis - Hero761.png','Badang':'Badang - Hero771.png','Khufra':'Khufra - Hero781.png','Granger':'Granger - Hero791.png','Guinevere':'Guinevere - Hero801.png','Esmeralda':'Esmeralda - Hero811.png','Terizla':'Terizla - Hero821.png','X.Borg':'Xborg - Hero831.png','Ling':'Ling - Hero841.png','Dyrroth':'Dyrroth - Hero851.png','Lylia':'Lylia - Hero861.png','Baxia':'Baxia - Hero871.png','Masha':'Masha - Hero881.png','Wanwan':'Wanwan - Hero891.png','Silvanna':'Silvanna - Hero901.png','Cecilion':'Cecilion - Hero911.png','Carmilla':'Carmilla - Hero921.png','Atlas':'Atlas - Hero931.png','Popol and Kupa':'Popol and Kupa - Hero941.png','Yu Zhong':'Yu Zhong - Hero951.png','Luo Yi':'Luo yi - Hero961.png','Benedetta':'Benedetta - Hero971.png','Khaleed':'Khaleed - Hero981.png','Barats':'Barats - Hero991.png','Brody':'Brody - Hero1001.png','Yve':'Yve - Hero1011.png','Mathilda':'Mathilda - Hero1021.png','Paquito':'Paquito - Hero1031.png','Gloo':'Gloo - Hero1041.png','Beatrix':'Beatrix - Hero1051.png','Phoveus':'Phoveus - Hero1061.png','Natan':'Natan - Hero1071.png','Aulus':'Aulus - Hero1081.png','Aamon':'Aamon - Hero1091.png','Valentina':'Valentina - Hero1101.png','Floryn':'Floryn - Hero1121.png'
-};
-const EXTRA='Arlott Cici Hirara Lukas Sora Fredrinn Joy Julian Nolan Suyou Yin Novaria Xavier Zhuxin Zetian Ixia Melissa Obsidia Chip Edith Kalea Marcel'.split(' ');
-const PORTRAIT_BASE='https://raw.githubusercontent.com/Lara3924/Lara_Image/main/';
-function heroPortraitUrl(name:string){
- if(EXTRA.includes(name))return `https://raw.githubusercontent.com/ryujin-hue/mlbb-historical-database/HEAD/images/heroes/${name.toLowerCase()}.png`;
- if(name==='Dori')return 'https://liquipedia.net/commons/images/thumb/6/6b/Dori_Shepherd_of_Smiles_Skin.jpg/800px-Dori_Shepherd_of_Smiles_Skin.jpg';
- const file=HERO_PORTRAITS[name];
- // Untuk hero yang belum ada di koleksi lama, gunakan halaman file Wiki sebagai sumber gambar.
- return file?PORTRAIT_BASE+encodeURIComponent(file):`https://mobile-legends.fandom.com/wiki/Special:FilePath/${encodeURIComponent(name)}.png`;
-}
 function HeroPortrait({name}:{name:string}){
- const [failed,setFailed]=useState(false);
- const [fallbackFailed,setFallbackFailed]=useState(false);
- const src=heroPortraitUrl(name);
- return <div className="relative w-full aspect-[4/5] overflow-hidden rounded-lg bg-slate-900 border border-slate-700">
-  {!failed?<img src={src} alt={`Hero ${name}`} loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-cover object-top" onError={()=>setFailed(true)}/>:!fallbackFailed?<img src={`https://static.wikia.nocookie.net/mobile-legends/images/${encodeURIComponent(name)}.png`} alt={`Hero ${name}`} loading="lazy" className="w-full h-full object-cover object-top" onError={()=>setFallbackFailed(true)}/>:<div className="w-full h-full grid place-items-center"><Avatar name={name} team="Mobile Legends" size={76}/></div>}
+ return <div className="relative w-full aspect-[4/5] overflow-hidden rounded-lg border border-amber-500/60">
+  <img src={artUrl(name)} alt={name} className="w-full h-full object-cover"/>
   <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/95 to-transparent pointer-events-none"/>
   <span className="absolute bottom-1 left-1 right-1 text-center text-[11px] font-extrabold leading-tight drop-shadow">{name}</span>
  </div>
 }
 
 export default function Draft({team,opp,game,score,onSwap,onStart}:{team:Team;opp:Team;game:number;score:number[];onSwap:(a:number,b:number)=>void;onStart:(picks:number[][],tactic:number,boost:number)=>void}){
- const [fmt,setFmt]=useState<keyof typeof FORMAT>('MPL'),[first,setFirst]=useState<boolean|null>(null),[acts,setActs]=useState<number[]>([]),[tac,setTac]=useState(1),[time,setTime]=useState(30),[pick,setLane]=useState(-1),[talk,setTalk]=useState(0),[search,setSearch]=useState(''),[pos,setPos]=useState<Record<number,number>>({});
+ const [fmt,setFmt]=useState<keyof typeof FORMAT>('MRL'),[first,setFirst]=useState<boolean|null>(null),[acts,setActs]=useState<number[]>([]),[tac,setTac]=useState(1),[time,setTime]=useState(30),[pick,setLane]=useState(-1),[talk,setTalk]=useState(0),[search,setSearch]=useState(''),[pos,setPos]=useState<Record<number,number>>({});
  // pos: hero -> lane yang dipilih (bebas, tidak harus lane bawaan hero).
  const seq=FORMAT[fmt].split(' ').map(s=>({ban:s[0]==='b',side:(s[1]==='F')===(first??true)?0:1}));
  const turn=first===null?undefined:seq[acts.length];
