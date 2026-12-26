@@ -45,7 +45,8 @@ class Field extends Phaser.Scene{
   this.dots.forEach(d=>d.add([this.add.rectangle(0,11,18,3,0x000000,.7),this.add.rectangle(-9,11,18,3,0x55e06a).setOrigin(0,.5).setName('hp')]));
   this.ready?.()}
  // AI: hero yang sedang tidak menjalankan perintah tetap bergerak, menyerang, atau farming.
- update(time:number){if(this.over)return;this.dots.forEach((d,i)=>{if(this.tweens.isTweening(d)){d.setData('home',null);return}
+ update(time:number){if(this.over)return;this.dots.forEach((d,i)=>{if(d.getData('dead'))return;
+  if(this.tweens.isTweening(d)){d.setData('home',null);return}
   const side=i<5?0:1,h=i%5,home:number[]=d.getData('home')??[d.x,d.y];d.setData('home',home);
   const hp=d.getByName('hp') as Phaser.GameObjects.Rectangle;hp.scaleX=Math.min(1,hp.scaleX+.002*this.spd);
   let foe:Phaser.GameObjects.Container|undefined,best=70;this.dots.forEach((o,k)=>{const r=Phaser.Math.Distance.Between(d.x,d.y,o.x,o.y);if((k<5?0:1)!==side&&o.alpha>.5&&r<best){best=r;foe=o}});
@@ -55,12 +56,19 @@ class Field extends Phaser.Scene{
   else{const m=this.minions.find(q=>q.visible&&q.getData('side')!==side&&Phaser.Math.Distance.Between(d.x,d.y,q.x,q.y)<45);
    if(m&&time>(d.getData('cd')??0)){d.setData('cd',time+600/this.spd);this.hitMinion(d,m,side)}}
   // Roamer keliling map, Jungler pindah-pindah camp.
-  if(!foe&&h===4){[x,y]=this.pt(LANES[Phaser.Math.Between(0,2)],side?.65:.35)}
-  if(!foe&&h===1){const k=Phaser.Math.Between(0,CAMPS.length-1);[x,y]=campPos(k,side)}
+  if(!foe&&h===4&&this.tac[side]<3){[x,y]=this.pt(LANES[Phaser.Math.Between(0,2)],side?.65:.35)}
+  if(!foe&&h===1){const k=Phaser.Math.Between(0,CAMPS.length-1);[x,y]=campPos(k,this.tac[side]===4?1-side:side)}
   x=Phaser.Math.Clamp(x,12,348);y=Phaser.Math.Clamp(y,12,348);
   this.tweens.add({targets:d,x,y,duration:Math.max(250,Phaser.Math.Distance.Between(d.x,d.y,x,y)*(foe?14:28))/this.spd,ease:'Sine.easeInOut',onComplete:()=>d.setData('home',home)})})}
  hitMinion(d:Phaser.GameObjects.Container,m:Phaser.GameObjects.Arc,side:number){const s=this.add.circle(d.x,d.y,2.5,COL[side]).setDepth(8);
   this.tweens.add({targets:s,x:m.x,y:m.y,duration:200/this.spd,onComplete:()=>{s.destroy();const hp=m.getData('hp')-1;m.setData('hp',hp).setScale(.5+hp/6);if(hp<=0){m.setVisible(false);this.time.delayedCall(3000/this.spd,()=>m.setData('hp',3).setScale(1).setVisible(true))}}})}
+ // Posisi dasar tiap hero mengikuti formasi taktik tim.
+ spot(h:number,side:number,t:number,min:number):number[]{const at=(l:number,f=.34)=>this.pt(LANES[l],side?1-f:f),near=(p:number[],dx:number,dy:number)=>[p[0]+dx,p[1]+dy];
+  if(h===1)return t===4?campPos(3,1-side):t===3?near(at(1,.4),-28,18):t===7?near(this.theme[min<10?'turtle':'lord'],-20,26):t===0?near(at(1,.4),14,14):t===2?near(at(2,.36),-16,0):campPos(side?3:0,side);
+  if(h===0)return at(0,t===2?.62:t===0||t===6?.48:.34);
+  if(h===3)return at(2,t===6?.48:t===5?.26:.34);
+  if(h===2)return t===2||t===5?near(at(2,t===5?.26:.36),14,-14):t===7?near(this.theme[min<10?'turtle':'lord'],0,30):at(1,t===6?.48:.34);
+  return t===4?near(campPos(3,1-side),16,8):t===3?near(at(1,.4),28,-18):t===0?near(at(1,.4),-14,-14):t===7?near(this.theme[min<10?'turtle':'lord'],20,26):near(at(min>=12?1:2,t===2?.36:.3),12,12)}
  // Serangan: tebasan untuk hero jarak dekat, proyektil untuk yang lain.
  shot(from:Phaser.GameObjects.Container,to:Phaser.GameObjects.Container,side:number,h:number){const melee=h===0||h===1;
   const s=melee?this.add.arc(to.x,to.y,13,0,140,false).setStrokeStyle(3,0xffffff).setAngle(Phaser.Math.Between(0,360)):this.add.circle(from.x,from.y,h===2?4.5:2.8,COL[side]).setStrokeStyle(1,0xffffff);s.setDepth(8);
@@ -119,11 +127,12 @@ class Field extends Phaser.Scene{
   this.dots.forEach((d,i)=>{const h=i%5,side=i<5?0:1;let p=this.pt(LANES[[0,1,1,2,1][h]],side?.6:.4);
    if(e.type==='jungle'){if(side===e.side&&h===1){const k=Math.max(0,CAMPS.findIndex(c=>e.text.includes(c[2]))),[cx,cy]=campPos(k,side),camp=this.jungleCamps[side*CAMPS.length+k];p=[cx,cy+12];this.tweens.add({targets:camp,x:cx+3,duration:60/speed,delay:500/speed,yoyo:true,repeat:5,onComplete:()=>{camp.setAlpha(.2);this.time.delayedCall(3000/speed,()=>camp.setAlpha(1))}})}else if(side===e.side){p=[p[0]+(h-2)*5,p[1]+12]}}
    else if(e.type==='fight'?([[1,2,4],[1,3,4],[0,1,2,4],[1,2,4]][this.tac[side]]??[0,1,2,4]).includes(h):all||h===1||h===4){const c=obj?this.theme[e.type as 'lord']:e.type==='base'?(e.side?[58,302]:[302,58]):front,a=(side?-.8:2.35)+(h-2)*.55,r=obj?44:30;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
-   if(e.who){const L=[0,1,1,2,2];
-    if(!e.who.includes(i)){p=h===1?campPos(side?3:0,side):this.pt(LANES[h===4&&e.min>=12?1:L[h]],side?.66:.34)}
+   if(e.who){
+    if(!e.who.includes(i)){p=this.spot(h,side,e.st?.form[side]??this.tac[side],e.min);if(e.also?.who===i)p=this.pt(LANES[e.also.lane],side?.4:.6)}
     else if(e.type!=='jungle'){const c=e.type==='turret'?this.pt(LANES[e.lane],e.side?.36-(e.pushIndex??0)*.11+.06:.64+(e.pushIndex??0)*.11-.06):obj?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.duel?.5:e.side?.35:.65),a=(side?-.8:2.35)+(h-2)*.45,r=e.duel?13:28;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
     else{const k=Math.max(0,CAMPS.findIndex(c=>e.text.includes(c[2]))),[cx,cy]=campPos(k,e.text.includes('mencuri')?1-e.side:e.side);p=[cx+(h===4?14:0),cy+12]}}
-   d.setAlpha(1);
+   d.setData('dead',false).setAlpha(1);
+   if(e.st?.dead.includes(i)&&i!==e.victim){const [bx,by]=side?RED:BLUE;d.setData('dead',true).setAlpha(.3).setPosition(bx+(h-2)*9,by);return}
    if(e.ambush&&side===e.side&&(h===1||h===4)){const bush=[[[66,150],[150,66]],[[140,185],[220,175]],[[210,294],[294,210]]][e.lane][side];d.setAlpha(.35);
     this.tweens.add({targets:d,x:bush[0]+(h===1?-6:6),y:bush[1],duration:300/speed,onComplete:()=>this.tweens.add({targets:d,x:p[0],y:p[1],delay:450/speed,duration:150/speed,onStart:()=>d.setAlpha(1)})});return}
    this.tweens.add({targets:d,x:p[0],y:p[1],duration:500/speed})});
@@ -177,9 +186,11 @@ export default function Match({result,names,heroes,players,mapId=0,tac,onDone,on
   {chat?.(e)}
   <p className="text-center text-sm">Turret tersisa: {e.towers[0]} - {e.towers[1]}</p>
   <p className="row min-h-14 text-amber-300" aria-live="polite">{e.text}</p>
+  {e.also&&<p className="row text-xs">{e.also.text}</p>}
+  <p className="text-center text-xs">Taktik: {TACTICS[e.st?.form[0]??tac[0]]} vs {TACTICS[e.st?.form[1]??tac[1]]}</p>
   <div className="flex gap-1">{names.map((n,s)=><button key={s} className={`row justify-center! ${tab===s?'sel':''}`} onClick={()=>setTab(s)}>{n}</button>)}</div>
-  <table className="w-full text-xs my-1"><thead><tr className="text-left text-slate-400"><th>Posisi</th><th>Pemain</th><th>Hero</th><th>Tugas</th></tr></thead><tbody>{players[tab]?.map((p,n)=>{const mine=e.side===tab,task=e.type==='lordPush'?(mine?'Kawal Lord':'Serang Lord'):e.type==='lord'||e.type==='turtle'?(mine?'Ambil objektif':'Kontes'):e.type==='lordDefense'?'Defense':e.type==='jungle'&&n===1&&mine?'Jungling':e.type==='fight'?'Team fight':e.type==='gank'&&mine&&(n===1||n===4)?'Gank':n===1?'Rotasi':n===4?'Roaming':'Farming';
-   return <tr key={p} className="border-t border-slate-700"><td className="py-1 font-bold text-teal-300">{['EXP','JGL','MID','GOLD','ROAM'][n]}</td><td><span className="flex items-center gap-1"><Avatar name={p} team={names[tab]} size={24}/>{p}</span></td><td className="text-amber-300">{heroes[tab*5+n]}</td><td>{task}</td></tr>})}</tbody></table>
+  <table className="w-full text-xs my-1"><thead><tr className="text-left text-slate-400"><th>Posisi</th><th>Pemain</th><th>Hero</th><th>Lv</th><th>Gold</th><th>Item</th><th>Tugas</th></tr></thead><tbody>{players[tab]?.map((p,n)=>{const mine=e.side===tab,task=e.type==='lordPush'?(mine?'Kawal Lord':'Serang Lord'):e.type==='lord'||e.type==='turtle'?(mine?'Ambil objektif':'Kontes'):e.type==='lordDefense'?'Defense':e.type==='jungle'&&n===1&&mine?'Jungling':e.type==='fight'?'Team fight':e.type==='gank'&&mine&&(n===1||n===4)?'Gank':n===1?'Rotasi':n===4?'Roaming':'Farming';
+   return <tr key={p} className="border-t border-slate-700"><td className="py-1 font-bold text-teal-300">{['EXP','JGL','MID','GOLD','ROAM'][n]}</td><td><span className="flex items-center gap-1"><Avatar name={p} team={names[tab]} size={24}/>{p}</span></td><td className="text-amber-300">{heroes[tab*5+n]}</td><td>{e.st?.lv[tab*5+n]}</td><td>{e.st?((e.st.gold[tab*5+n]/1000).toFixed(1)+'k'):''}{e.st?.buff.includes(tab*5+n)?' ✦':''}</td><td>{Math.min(6,Math.floor((e.st?.gold[tab*5+n]??0)/1800))}/6</td><td>{e.st?.dead.includes(tab*5+n)?'Respawn':task}</td></tr>})}</tbody></table>
   <div className="flex gap-1 my-2">{[1,2,4].map(s=><button key={s} className={`row justify-center! ${speed===s?'sel':''}`} onClick={()=>setSpeed(s)}>{s}x</button>)}
    <button className="row justify-center!" onClick={()=>setPause('Pause taktis diminta oleh manajer.')}>Pause</button>
    <button className={`row justify-center! ${hl?'sel':''}`} onClick={()=>{setHl(!hl);setI(0)}}>Highlight</button>
