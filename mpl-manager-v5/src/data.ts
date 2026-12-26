@@ -41,27 +41,3 @@ const mplRoster:Record<string,{role:string;name:string;rating:number}[]>= {
   {role:'EXP',name:'Lynch',rating:82},{role:'Jungler',name:'Demonkite',rating:88},{role:'Mid',name:'Rinz',rating:83},{role:'Gold',name:'Kuroky',rating:82},{role:'Roamer',name:'Idok',rating:83},{role:'Mid',name:'Clayyy',rating:81},{role:'Jungler',name:'Joshua',rating:78},{role:'Gold',name:'Arthur',rating:78},{role:'Gold',name:'Habil',rating:77},{role:'Roamer',name:'Excellent99',rating:77}],
  'Geek Fam ID':[
   {role:'EXP',name:'MarceL',rating:83},{role:'Jungler',name:'Nazara',rating:82},{role:'Mid',name:'A B O Y',rating:85},{role:'Gold',name:'KennzyySkie',rating:83},{role:'Roamer',name:'Frenzyy',rating:81},{role:'EXP',name:'Febriii',rating:77},{role:'Jungler',name:'Maykids',rating:78},{role:'Roamer',name:'AudyTzy',rating:79}]
-};
-export const makePlayer=(name:string,role:string,base:number):Player=>{const v=(d:number)=>Math.max(55,Math.min(96,base+d));return {name,role,mech:v(r(-2,3)),sense:v(r(-3,3)),team:v(r(-2,2)),cons:v(r(-3,2)),mental:v(r(-2,3)),comm:v(r(-2,2)),xp:v(r(-4,2)),pot:Math.min(97,base+r(3,9)),age:r(18,27),years:r(1,5),salary:Math.max(4,Math.round((base-55)/3)),cond:92,morale:72}};
-// Nama fiktif untuk tim atau posisi cadangan yang rosternya belum terverifikasi.
-const A=['Ar','Bi','Ca','Di','El','Fa','Gi','Hi','Iq','Ja','Ka','Lu','Mi'],B=['ko','zen','rex','van','mir','dra','nix','lo','ray','sei'];
-const fake=(n:number)=>A[n%13]+B[Math.floor(n/13)%10];
-export const makeTeams=(league:string):Team[]=>LEAGUES.find(l=>l.id===league)!.teams.map((n,t)=>{
- if(league==='id'&&mplRoster[n])return {name:n,players:mplRoster[n].map(p=>makePlayer(p.name,p.role,p.rating)),coach:1};
- const seed=LEAGUES.slice(0,LEAGUES.findIndex(l=>l.id===league)).reduce((v,l)=>v+l.teams.length,0)+t,real=ROSTERS[n];
- if(!real)return {name:n,players:[...ROLES,...ROLES].map((role,i)=>makePlayer(fake(seed*10+i),role,i<5?78+r(-5,5):70+r(-6,4)))};
- const [base,list]=real,players=list.split(',').map((x,i)=>{const [name,role]=x.split(':');return makePlayer(name,role??ROLES[i],base+(i<5?r(-2,2):-6))});
- ROLES.forEach((role,i)=>{if(!players.slice(5).some(p=>p.role===role))players.push(makePlayer(fake(seed*10+i),role,68+r(-4,4)))});
- return {name:n,players};
-});
-export const HEROES:Hero[]=[
-'Alucard,Arlott,Aldous,Badang,Balmond,Benedetta,Chou,Cici,Dyrroth,Esmeralda,Freya,Gloo,Guinevere,Lapu-Lapu,Leomord,Lukas,Martis,Masha,Minsitthar,Paquito,Phoveus,Ruby,Silvanna,Sun,Terizla,Thamuz,Uranus,X.Borg,Yu Zhong,Zilong,Argus,Alpha,Bane,Hilda,Jawhead,Khaleed,Sora',
-'Aamon,Aulus,Barats,Baxia,Fanny,Fredrinn,Gusion,Hanzo,Harley,Hayabusa,Helcurt,Joy,Julian,Karina,Lancelot,Ling,Natalia,Nolan,Roger,Saber,Hirara,Suyou,Yi Sun-shin,Yin',
-'Alice,Aurora,Cecilion,Chang\'e,Cyclops,Eudora,Faramis,Gord,Harith,Kadita,Kagura,Luo Yi,Lunox,Lylia,Nana,Odette,Pharsa,Vale,Valentina,Valir,Vexana,Xavier,Yve,Zhask,Zhuxin,Selena,Novaria,Zetian',
-'Beatrix,Brody,Bruno,Claude,Clint,Granger,Hanabi,Irithel, Ixia,Karrie,Kimmy,Layla,Lesley,Melissa,Miya,Moskov,Natan,Popol and Kupa,Wanwan,Obsidia',
-'Akai,Angela,Atlas,Belerick,Carmilla,Chip,Diggie,Edith,Estes,Floryn,Franco,Gatotkaca,Grock,Hylos,Johnson,Kaja,Kalea,Khufra,Lolita,Marcel,Mathilda,Minotaur,Rafaela,Tigreal']
- .flatMap((g,role)=>g.split(',').map((name,i)=>({name:name.trim(),role,cls:(i+role)%5,power:72+(i*7+role*3)%17})));
-// Meta MPL ID & PH Season 18 (2026), disederhanakan dari data pick dan ban.
-const META:Record<string,number>={Freya:97,Hirara:96,Atlas:96,Paquito:95,Marcel:94,Fanny:93,Uranus:92,Nolan:92,Belerick:91,Barats:91,Carmilla:91,Selena:90,Eudora:90,Melissa:90,Zhuxin:90,Rafaela:89,Claude:89,Aulus:89,Mathilda:89,Gloo:89,Minotaur:88};
-HEROES.forEach(h=>h.power=META[h.name]??Math.min(84,h.power));
-export const ovr=(p:Player)=>Math.round((p.mech+p.sense+p.team+p.cons+p.mental+p.comm+p.xp)/7);
