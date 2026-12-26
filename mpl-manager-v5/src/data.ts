@@ -58,7 +58,7 @@ export const HEROES:Hero[]=[
 // Daftar hero mengacu pada katalog MLBB; role di sini adalah lane utama untuk kebutuhan draft simulator.
 `Aldous, Alpha, Alucard, Argus, Arlott, Badang, Balmond, Bane, Benedetta, Chou, Cici, Dyrroth, Esmeralda, Freya, Guinevere, Hilda, Hirara, Jawhead, Khaleed, Lapu-Lapu, Leomord, Lukas, Martis, Masha, Minsitthar, Paquito, Phoveus, Ruby, Silvanna, Sora, Sun, Terizla, Thamuz, Uranus, X.Borg, Yu Zhong, Zilong`,
 `Aamon, Aulus, Barats, Baxia, Fanny, Fredrinn, Gusion, Hanzo, Harley, Hayabusa, Helcurt, Joy, Julian, Karina, Lancelot, Ling, Natalia, Nolan, Roger, Saber, Suyou, Yi Sun-shin, Yin`,
-`Alice, Aurora, Cecilion, Chang'e, Cyclops, Eudora, Faramis, Gord, Harith, Kadita, Kagura, Luo Yi, Lunox, Lylia, Nana, Novaria, Odette, Pharsa, Selena, Vale, Valentina, Valir, Vexana, Xavier, Yve, Zhask, Zhuxin, Zetian`,
+`Alice, Aurora, Cecilion, Chang'e, Cyclops, Eudora, Faramis, Gord, Harith, Kadita, Kagura, Luo Yi, Lunox, Lylia, Nana, Novaria, Odette, Pharsa, Selena, Vale, Valentina, Valir, Vexana, Xavier, Yve, Zhask, Zhuxin, Zetian, Dori`,
 `Beatrix, Brody, Bruno, Claude, Clint, Granger, Hanabi, Irithel, Ixia, Karrie, Kimmy, Layla, Lesley, Melissa, Miya, Moskov, Natan, Obsidia, Popol and Kupa, Wanwan`,
 `Akai, Angela, Atlas, Belerick, Carmilla, Chip, Diggie, Edith, Estes, Floryn, Franco, Gatotkaca, Gloo, Grock, Hylos, Johnson, Kaja, Kalea, Khufra, Lolita, Marcel, Mathilda, Minotaur, Rafaela, Tigreal`
 ].flatMap((g,role)=>g.split(',').map((name,i)=>({name:name.trim(),role,cls:(i+role)%5,power:72+(i*7+role*3)%17})));
