@@ -5,32 +5,32 @@ export const LIGA2=[{id:'mdl',name:'MDL Indonesia S14'},{id:'lignas',name:'Liga 
 // MDL ID S14: nama dari daftar pemain turnamen; untuk sebagian besar tim posisinya perkiraan game, belum terverifikasi.
 const TEAMS:Record<string,Record<string,string>>={
  mdl:{
-  'ONIC Prime':'R1CKJ,Frans,xMagic,BENZ,Virgiii,Fenzu,Kzuki',
-  'RRQ Sena':'Gentz,Zuneskie,Rexlona,ToYy,Daniel,Chenn,Hanzzyd',
-  'EVOS Icon':'Fluffy,Reyna,DrianW,Xzorr,Alevaa,Daniel',
-  'Alter Ego X':'Radoo,Gebe,Jubrettt,Garrtzy,Alvinn,Fawndeer',
-  'Bigetron Academy':'Glenn,Sanera,Ebioway,Digimon Digi,Vanz,Andy,Alliandzo',
-  'Dewa United Heka':'Gwinskie,Vlosee,Reitsuu,Restlessss,Shanee,Davil',
-  'Geek Fam ID Jr':'Bryann,Lionel,Zyles,Shevv,Yanboy,Frenzyy',
+  'ONYX Prime':'R1CKJ,Frans,xMagic,BENZ,Virgiii,Fenzu,Kzuki',
+  'RRG Sena':'Gentz,Zuneskie,Rexlona,ToYy,Daniel,Chenn,Hanzzyd',
+  'ECOS Icon':'Fluffy,Reyna,DrianWW,Xzorr,Alevaa,Daniel',
+  'Altar Ego X':'Radoo,Gebe,Jubrettt,Garrtzy,Alvinn,Fawndeer',
+  'Bigetrom Academy':'Glenn,Sanera,Ebioway,Digimon Digi,Vanz,Andy,Alliandzo',
+  'Dewa Unity Heka':'Gwinskie,Vlosee,Reitsuu,Restlessss,Shaneey,Davil',
+  'Geek Fan ID Jr':'Bryann,Lionel,Zyles,Shevv,Yanboy,Frenzyyy',
   'NAVI Junior':'DAVIANNN,Renn,Pinzz,Kell,Kazeemen',
-  'Team Liquid Academy ID':'Valderaa,woshipaul,Yagaqt,Kryos,Widy,Firzaa',
+  'Team Liqwid Academy ID':'Valderaa,woshipaul,Yagaqt,Kryos,Widy,Firzaa',
   'Ixon TRB':'Ikooo,Hans Asviana,Jenkminaire,Zwhywhy,Uzivert',
   'Kagendra':'Ghizaoo,Nanjet,Gangrimm,MingFei,Bosskiddzy',
   'Shadow Esports':'Yummy,Ciell,Soleh,Norea,NIL',
   'Cosmic Frogs':'Adoyzz,Levkun,Lamelo,Maul,Drianlex',
   'VL Team':'Zixe,Pierre,Nicolenicole,Inaya,ParhanZ',
   'Vesakha Esports':'Hirai,Soraqt,Ditzz,Luci,Nelsennn',
-  'ONIC Pertiwi':'Navillera,Muthh,Shine,Y1PPY,Yrvee'},
- // Lignas 2025. Gold EVOS Holy (Artzyskie) berasal dari bocoran, belum resmi.
+  'ONYX Pertiwi':'Navillera,Muthh,Shine,Y1PPY,Yrvee'},
+ // Lignas 2025. Gold ECOS Holy (Artzyskie) berasal dari bocoran, belum resmi.
  lignas:{
-  'EVOS Holy':'Saykots,Reyna,Tompuu,Artzyskie,Regii',
-  'Dewa United Osiris':'Gwinskie,Vlosee,Spencer,Restless,Itoshi Kesu',
-  'VL Esports':'Kuroky,Just Garrr,Treacky,marceL,Shacco'},
- // Liquid Academy & Minerva: S8. Aurora Hunters & Falcons Academy: roster S6 (lebih lama).
+  'ECOS Holy':'Saykots,Reyna,Tompuu,Artzyskie,Regii',
+  'Dewa Unity Osiris':'Gwinskie,Vlosee,Spencer,Restless,Itoshi Kesuu',
+  'VL Esports':'Kurokyy,Just Garrr,Treackyy,marceL,Shacco'},
+ // Liquid Academy & Minerva: S8. Aurorah Hunters & Falcons Academy: roster S6 (lebih lama).
  mdlph:{
-  'Team Liquid Academy PH':'Kram,Leix,Starboy,Aizu,Dekuu',
+  'Team Liqwid Academy PH':'Kram,Leix,Starboy,Aizu,Dekuu',
   'Minerva Esports':'SULTANNN,SDash,Maw,Payam,Renz',
-  'Aurora Hunters':'VLADD,DENJIRO,Eskapo,Atams,Zehn',
+  'Aurorah Hunters':'VLADD,DENJIRO,Eskapo,Atams,Zehm',
   'Falcons Akademi PH':'Rwizz,Dream God,Yuna Drei,Salam,Wicked'},
  // SRG Academy: 2026 (posisi perkiraan). Vamos Viper & TODAK: roster MAL S3 (lebih lama).
  malmy:{
