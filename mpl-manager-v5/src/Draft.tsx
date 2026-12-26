@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {HEROES,Team} from './data';
 import {TACTICS} from './engine';
+import {heroPool,USE} from './Analisis';
 import {Avatar,Crest,Tile} from './ui';
 const FORMAT={
  'MPL':'bF bS bF bS bF bS pF pS pS pF pF pS bS bF bS bF pS pF pF pS',
@@ -18,7 +19,12 @@ export default function Draft({team,opp,game,score,onSwap,onStart}:{team:Team;op
  const best=()=>HEROES.map((h,i)=>i).filter(valid).sort((a,b)=>HEROES[b].power-HEROES[a].power);
  const choose=(i:number)=>{setActs([...acts,i]);setTime(30);setLane(-1)};
  useEffect(()=>{if(!turn)return;
-  if(turn.side===1){const t=setTimeout(()=>{const b=best();choose(b[Math.floor(Math.random()*Math.min(3,b.length))])},900);return()=>clearTimeout(t)}
+  if(turn.side===1){const t=setTimeout(()=>{const b=best();
+   // Pick lawan mengikuti hero andalan yang tampil di analisis.
+   if(!turn.ban){const roles=[0,1,2,3,4].filter(r=>!list(1,false).some(k=>HEROES[k].role===r)),r=roles[Math.floor(Math.random()*roles.length)];
+    const pool=heroPool(opp.players[r].name,r).map((h,k)=>({h,w:USE[k]})).filter(x=>valid(x.h));
+    let n=Math.random()*pool.reduce((v,x)=>v+x.w,0);const hit=pool.find(x=>(n-=x.w)<0);
+    choose(hit?hit.h:b.find(i=>HEROES[i].role===r)??b[0]);return}choose(b[Math.floor(Math.random()*Math.min(3,b.length))])},900);return()=>clearTimeout(t)}
   const t=setTimeout(()=>time>0?setTime(time-1):choose(turn.ban?-1:best()[0]),1000);return()=>clearTimeout(t)},[acts.length,time,first]);
  const slot=(i:number|undefined,ban:boolean)=><span className={`grid place-items-center rounded-full text-xs font-bold w-8 h-8 border ${ban?'border-rose-500 bg-rose-950':'border-sky-400 bg-slate-900'}`} title={HEROES[i??-1]?.name}>{i===undefined||i<0?(ban?'⊘':'?'):HEROES[i].name.slice(0,3)}</span>;
  const column=(t:Team,side:number)=><div className="flex-1 min-w-0">{t.players.slice(0,5).map((p,n)=>{const h=list(side,false).find(k=>HEROES[k].role===n);
