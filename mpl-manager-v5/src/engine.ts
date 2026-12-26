@@ -1,8 +1,8 @@
 import {COACHES} from './coaches';
-import {Team,Hero,HEROES,ovr} from './data';
+import {Team,Hero,HEROES,ovr,ACTIVE_MAP} from './data';
 export const TACTICS=['1-3-1: tekan lane samping','1-2-2: standar','4-1: split push','Ambush: sembunyi di semak','Invade: curi buff lawan','Protect Gold: jaga marksman','Fast push: incar turret','Objektif: fokus Turtle & Lord'];
 export type Ev={min:number;side:number;type:'farm'|'jungle'|'gank'|'fight'|'turtle'|'lord'|'lordPush'|'lordDefense'|'turret'|'base';text:string;lane:number;kills:number[];towers:number[];game?:number;pushIndex?:number;streak?:string;ambush?:boolean;who?:number[];duel?:boolean;victim?:number;also?:{text:string;lane:number;who:number};st?:{gold:number[];lv:number[];dead:number[];buff:number[];form:number[]}};
-export type Result={winner:number;events:Ev[];mvp:string;gameScores?:number[][];pts?:Record<string,number>};
+export type Result={need?:number;maps?:number[];winner:number;events:Ev[];mvp:string;gameScores?:number[][];pts?:Record<string,number>};
 export const autoPick=(taken:number[],role:number)=>{const choices=HEROES.map((h,i)=>({h,i})).filter(x=>x.h.role===role&&!taken.includes(x.i));return (choices.sort((a,b)=>b.h.power-a.h.power)[0]??{i:0}).i};
 export const counters=(a:Hero,b:Hero)=>(a.cls+1)%5===b.cls;
 export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math.random,changes:{min:number;t:number}[]=[]):Result{
@@ -41,7 +41,7 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
  const power=(s:number)=>[0,1,2,3,4].reduce((v,r)=>{const i=s*5+r;return v+(dead(i)?-2.5:G[i]/2600+level(i)*.12+(buff[i]>min?.8:0))},0);
  const add=(side:number,type:Ev['type'],text:string,lane:number,extra:Partial<Ev>={})=>{const k=side===0?orders.find(o=>NOTE[o]?.[0]===type&&!said.has(o)):undefined;if(k){said.add(k);text=`Sesuai instruksi (${NOTE[k][1]}): ${text}`}if(kills[0]+kills[1]>0&&!events.some(v=>v.kills[0]+v.kills[1]>0)){extra={...extra,streak:'FIRST BLOOD'};text=`FIRST BLOOD untuk ${T[side].name}! ${text}`}if(extra.who)extra={...extra,who:extra.who.filter(i=>!dead(i))};
   if(extra.victim!==undefined){const v=extra.victim,killer=extra.who?.find(i=>Math.floor(i/5)===side)??side*5+1;G[killer]+=300;XP[killer]+=.4;back[v]=min+(min>=12?2:1);buff[v]=0}
-  if(type==='fight'||type==='lord'){const u=extra.who?.find(i=>!dead(i)&&i!==extra.victim&&level(i)>=4&&ult[i]<=min&&HEROES[picks[Math.floor(i/5)][i%5]].name!=='Dori');if(u!==undefined){ult[u]=min+2;text+=` ${HEROES[picks[Math.floor(u/5)][u%5]].name} mengeluarkan Ultimate!`}}
+  if(type==='fight'||type==='lord'){const u=extra.who?.find(i=>!dead(i)&&i!==extra.victim&&level(i)>=4&&ult[i]<=min&&HEROES[picks[Math.floor(i/5)][i%5]].name!=='Dory');if(u!==undefined){ult[u]=min+2;text+=` ${HEROES[picks[Math.floor(u/5)][u%5]].name} mengeluarkan Ultimate!`}}
   const st={gold:G.map(Math.round),lv:XP.map((_,i)=>level(i)),dead:back.map((_,i)=>dead(i)?i:-1).filter(i=>i>=0),buff:buff.map((b,i)=>b>min?i:-1).filter(i=>i>=0),form:[tc(0,min),tc(1,min)]};
   events.push({st,min,side,type,text,lane,kills:[...kills],towers:[...towers],...extra})};
  // Turret outer baru bisa jatuh menit 4, inner menit 8, base turret menit 12.
@@ -69,8 +69,8 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
    if(split){pt(E*5,2);if(towers[L]>4){const old=lordBy;lordBy=-1;breakTurret(E);lordBy=old}}
    if(duel(min,[1.8,1.8])!==L)add(E,'lordDefense',`${T[E].name} membersihkan Lord sebelum sempat push`,1,{who:[...def,...join]});else lordBy=L}
   else if(act<0){const r=[0,1,2,3,4].find(x=>!dead(s*5+x))??0;add(s,'farm',`${T[s].name} bermain aman menunggu rekan respawn`,lane,{who:[s*5+r]})}
-  else if(act===0){buff[s*5+1]=min+3;G[s*5+1]+=250;gold[s]+=1.1;pt(s*5+1,.5);add(s,'jungle',`${nm(s,1)} farming ${rnd()<.5?'Red Buff':'Purple Buff'} sambil mencari peluang kill`,lane,{who:who(s,1)})}
-  else if(act===1){buff[s*5+1]=min+3;buff[e*5+1]=0;G[s*5+1]+=400;gold[s]+=1.4;const dead=rnd()<.35;add(s,'jungle',`${nm(s,1)} mencuri ${rnd()<.5?'Red Buff':'Purple Buff'} milik ${T[e].name}${dead?` dan menumbangkan ${nm(e,1)}`:''}`,lane,{who:who(s,1,4),...(dead?kill(s,1,1):{})})}
+  else if(act===0){buff[s*5+1]=min+3;G[s*5+1]+=250*(ACTIVE_MAP.id===0&&min>=3&&(min*60)%180<30?1.15:1);gold[s]+=1.1*(ACTIVE_MAP.id===0&&min>=3&&(min*60)%180<30?1.15:1);pt(s*5+1,.5);add(s,'jungle',`${nm(s,1)} farming ${rnd()<.5?'Red Buff':'Purple Buff'} sambil mencari peluang kill`,lane,{who:who(s,1)})}
+  else if(act===1){buff[s*5+1]=min+3;buff[e*5+1]=0;G[s*5+1]+=400*(ACTIVE_MAP.id===0&&min>=3&&(min*60)%180<30?1.15:1);gold[s]+=1.4*(ACTIVE_MAP.id===0&&min>=3&&(min*60)%180<30?1.15:1);const dead=rnd()<.35;add(s,'jungle',`${nm(s,1)} mencuri ${rnd()<.5?'Red Buff':'Purple Buff'} milik ${T[e].name}${dead?` dan menumbangkan ${nm(e,1)}`:''}`,lane,{who:who(s,1,4),...(dead?kill(s,1,1):{})})}
   else if(act===2){gold[s]+=1;pt(s*5+3,.6);add(s,'farm',`${nm(s,3)} fokus last hit minion di Gold lane`,2,{who:who(s,3)})}
   else if(act===3){const ok=rnd()<.55;add(s,ok?'gank':'farm',`${nm(s,2)} membersihkan wave mid dulu, lalu menyusul Roamer${ok?' dan dapat kill':' membuka map'}`,lane,{who:who(s,2,4),...(ok?kill(s,2,lane===1?2:lane===2?3:0):{})})}
   else if(act===4){const ok=rnd()<.4;add(s,ok?'gank':'farm',`${nm(s,4)} menjaga ${nm(s,3)}${ok?` dan membalikkan gank ${nm(e,1)}`:' dari ancaman gank'}`,2,{who:[...who(s,3,4),...(ok?who(e,1):[])],...(ok?kill(s,3,1):{})})}
@@ -116,9 +116,12 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
  return {winner:w,events,mvp:[...lineup(w)].sort((x,y)=>(score[y.name]||0)-(score[x.name]||0))[0].name,pts:score};
 }
 export const sumPts=(games:Result[])=>games.reduce((t,g)=>{Object.entries(g.pts??{}).forEach(([k,v])=>t[k]=(t[k]??0)+v);return t},{} as Record<string,number>);
-export function simulateBO3(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math.random):Result{
- const games:Result[]=[];let wins=[0,0];for(let g=0;g<3&&Math.max(...wins)<2;g++){const r=simulate(a,b,g===0?picks:[],tactic,rnd);games.push(r);wins[r.winner]++}
- const last=games[games.length-1],winner=wins[0]>wins[1]?0:1;const all=games.flatMap((g,i)=>g.events.map(e=>({...e,game:i+1,min:e.min})));return {winner,pts:sumPts(games),events:all,mvp:last.mvp,gameScores:games.map(g=>[g.winner===0?1:0,g.winner===1?1:0])};
+// Liga BO3; semifinal dan final atas/bawah BO5; grand final BO7.
+export const SERIES={need:2};
+export const needFor=(l='')=>/grand/i.test(l)?4:/semi|upper|lower|atas|bawah/i.test(l)?3:2;
+export function simulateBO3(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math.random,need=SERIES.need):Result{
+ const games:Result[]=[],base=Math.floor(Math.random()*4),maps:number[]=[];let wins=[0,0];for(let g=0;g<need*2-1&&Math.max(...wins)<need;g++){maps.push((base+g)%4);if(need>2)ACTIVE_MAP.id=maps[g];const r=simulate(a,b,g===0?picks:[],tactic,rnd);games.push(r);wins[r.winner]++}
+ const last=games[games.length-1],winner=wins[0]>wins[1]?0:1;const all=games.flatMap((g,i)=>g.events.map(e=>({...e,game:i+1,min:e.min})));return {winner,need,maps:need>2?maps:undefined,pts:sumPts(games),events:all,mvp:last.mvp,gameScores:games.map(g=>[g.winner===0?1:0,g.winner===1?1:0])};
 }
 export const rounds=(n:number)=>n%2?n:n-1;
 export const weeks=(n:number)=>rounds(n)*2;
