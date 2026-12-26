@@ -22,9 +22,9 @@ export function Room({c,save,onScrim}:{c:C;save:(x:C)=>void;onScrim:(foe:Team)=>
  const pool:Team[]=lg===c.league?c.teams:c.world?.[lg]??[],foe=pool[tm];
  return <><p role="status" className="text-amber-300 my-2">{msg}</p>
   {lost&&c.talked!==key&&<section className="panel"><h2 className="!mt-0">Ruang diskusi</h2><p>{who.name}: {complaint}</p>{opts.map(o=><button key={o.i} className="row" onClick={()=>{save({...c,talked:key,teams:withMe(mood(o.i?-6:8))});setMsg(o.i?'Suasana makin panas. Moral turun.':'Tim tenang dan sepakat memperbaiki taktik. Moral naik.')}}>{o.t}</button>)}</section>}
-  <h2>Scrim ({used}/2 pekan ini)</h2><select aria-label="Liga scrim" className="bg-slate-800 p-2 w-full" value={lg} onChange={e=>{setLg(e.target.value);setTm(0)}}>{LEAGUES.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select>
+  <h2>Scrim ({used}/3 pekan ini)</h2><select aria-label="Liga scrim" className="bg-slate-800 p-2 w-full" value={lg} onChange={e=>{setLg(e.target.value);setTm(0)}}>{LEAGUES.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select>
   <select aria-label="Lawan scrim" className="bg-slate-800 p-2 w-full my-1" value={tm} onChange={e=>setTm(+e.target.value)}>{pool.map((t,i)=><option key={t.name} value={i}>{t.name}</option>)}</select>
-  <button className="btn" disabled={used>=2||!foe||foe.name===me.name} onClick={()=>{save({...c,scrim:{key,n:used+1}});onScrim(foe)}}>Draft scrim BO3</button>
+  <button className="btn" disabled={used>=3||!foe||foe.name===me.name} onClick={()=>{save({...c,scrim:{key,n:used+1}});onScrim(foe)}}>Draft scrim BO1</button>
   {(c.scrimLog??[]).map((t:string,i:number)=><p key={i} className="row">{t}</p>)}</>}
 export function Potw({list}:{list:{w:number;name:string;team:string;pts:number}[]}){
  return list.length?<section className="panel my-2"><b>Pemain terbaik pekan {list[0].w+1}: {list[0].name}</b><small className="block">{list[0].team}, {list[0].pts} poin</small>{list.slice(1,6).map(x=><small key={x.w} className="block opacity-70">Pekan {x.w+1}: {x.name} ({x.team})</small>)}</section>:<p className="my-2">Pemain terbaik pekan ini muncul setelah pekan pertama dimainkan.</p>}
