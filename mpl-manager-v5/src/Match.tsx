@@ -55,7 +55,7 @@ class Field extends Phaser.Scene{
   [BLUE,RED].forEach(([x,y],s)=>{g.fillStyle(T.edge).fillCircle(x,y,40).fillStyle(COL[s],.45).fillCircle(x,y,34).lineStyle(3,0xffffff,.7).strokeCircle(x,y,26);this.add.star(x,y,6,8,18,COL[s]).setStrokeStyle(2,0xffffff)});
   [0,1].forEach(s=>{for(let i=0;i<9;i++){const l=s?2-i%3:i%3,[px,py]=TURRETS[this.mapId][l*3+Math.floor(i/3)].map(v=>v*K),[x,y]=s?[360-px,360-py]:[px,py];
     this.towers[s].push(this.add.container(x,y,[this.add.ellipse(0,5,18,8,0x000000,.4),this.add.rectangle(0,0,10,13,0xd8d8e4).setStrokeStyle(2,0x33334a),this.add.triangle(0,-10,0,9,7,0,14,9,COL[s]),this.add.circle(0,0,2.5,COL[s])]))}
-   LANES.forEach(l=>{for(let k=0;k<3;k++){const m=this.add.circle(0,0,3,COL[s]).setStrokeStyle(1,0x000000),o={t:0};this.tweens.add({targets:o,t:.5,duration:6000,delay:k*350,repeat:-1,onUpdate:()=>{const [x,y]=this.pt(l,s?1-o.t:o.t);m.setPosition(x,y)}});this.minions.push(m.setData('side',s).setData('hp',3))}});
+   LANES.forEach(l=>{for(let k=0;k<3;k++){const m=this.add.circle(0,0,3,COL[s]).setStrokeStyle(1,0x000000),o={t:0};this.tweens.add({targets:o,t:.5,duration:22000,delay:k*900,repeat:-1,onUpdate:()=>{const [x,y]=this.pt(l,s?1-o.t:o.t);m.setPosition(x,y)}});this.minions.push(m.setData('side',s).setData('hp',3))}});
    for(let i=0;i<5;i++){const [x,y]=this.pt(LANES[[0,1,1,2,1][i]],s?.75:.25);this.dots.push(this.add.container(x+(i===4?14:0),y+(i===1?14:0),[this.add.circle(0,0,9,COL[s]).setStrokeStyle(2,0xffffff),this.add.image(0,-8,this.tex(this.heroes[s*5+i]??'')).setDisplaySize(24,30),this.label(0,s?-14:14,this.heroes[s*5+i]??'')]).setDepth(3))}});
   (this.mapId===2?BUSH:BUSH.slice(0,6)).forEach(([x,y])=>{for(let k=0;k<9;k++)g.fillStyle(0x6fbf4a).fillTriangle(x-16+k*4-4,y+6,x-16+k*4,y-7-(k%2)*3,x-16+k*4+4,y+6)});
   this.dots.forEach(d=>d.add([this.add.rectangle(0,11,18,3,0x000000,.7),this.add.rectangle(-9,11,18,3,0x55e06a).setOrigin(0,.5).setName('hp')]));
@@ -73,19 +73,19 @@ class Field extends Phaser.Scene{
   if(this.tweens.isTweening(d)){d.setData('home',null);return}
   const side=i<5?0:1,h=i%5,home:number[]=d.getData('home')??[d.x,d.y];d.setData('home',home);
   const hp=d.getByName('hp') as Phaser.GameObjects.Rectangle;hp.scaleX=Math.min(1,hp.scaleX+.002*this.spd);
-  let foe:Phaser.GameObjects.Container|undefined,best=70;this.dots.forEach((o,k)=>{const r=Phaser.Math.Distance.Between(d.x,d.y,o.x,o.y);if((k<5?0:1)!==side&&o.alpha>.5&&r<best){best=r;foe=o}});
+  let foe:Phaser.GameObjects.Container|undefined,best=70;this.dots.forEach((o,k)=>{const r=Phaser.Math.Distance.Between(d.x,d.y,o.x,o.y);if((k<5?0:1)!==side&&o.alpha>.5&&r<best&&(this.clock>=600||r<30||(h===0||h===3?k%5===h:h!==1&&k%5!==0&&k%5!==3))){best=r;foe=o}});
   let x=home[0]+Phaser.Math.Between(-26,26),y=home[1]+Phaser.Math.Between(-26,26);
   const mates=this.dots.filter((o,k)=>k!==i&&(k<5?0:1)===side&&!o.getData('dead')).sort((a,b)=>Math.hypot(a.x-d.x,a.y-d.y)-Math.hypot(b.x-d.x,b.y-d.y)),mate=mates[0],tank=this.cls(i)===4;
-  if(tank&&mate&&Math.hypot(mate.x-d.x,mate.y-d.y)>55){foe=undefined;x=mate.x+14;y=mate.y+10}
-  else if(foe){if(time>(d.getData('cd')??0)){d.setData('cd',time+Phaser.Math.Between(350,900)/this.spd);d.setData('n',(d.getData('n')??i)+1);if(d.getData('n')%3===0)this.skill(d,foe,i);this.shot(d,foe,side,h)}
+  if(tank&&h!==0&&h!==3&&mate&&Math.hypot(mate.x-d.x,mate.y-d.y)>55){foe=undefined;x=mate.x+14;y=mate.y+10}
+  else if(foe){if(time>(d.getData('cd')??0)){d.setData('cd',time+Phaser.Math.Between(900,1700)/this.spd);d.setData('n',(d.getData('n')??i)+1);if(d.getData('n')%3===0)this.skill(d,foe,i);this.shot(d,foe,side,h)}
    const a=Math.atan2(d.y-foe.y,d.x-foe.x)+(Math.random()-.5)*1.4,r=h===0||h===4?18:38;x=foe.x+Math.cos(a)*r;y=foe.y+Math.sin(a)*r}
   else if(h!==1){const m=this.minions.find(q=>q.visible&&q.getData('side')!==side&&Phaser.Math.Distance.Between(d.x,d.y,q.x,q.y)<45);
-   if(m&&time>(d.getData('cd')??0)){d.setData('cd',time+600/this.spd);this.hitMinion(d,m,side)}}
-  // Roamer keliling map, Jungler pindah-pindah camp.
-  if(!foe&&!tank&&h===4&&this.tac[side]<3){[x,y]=this.pt(LANES[Phaser.Math.Between(0,2)],side?.65:.35)}
+   if(m&&time>(d.getData('cd')??0)){d.setData('cd',time+1300/this.spd);this.hitMinion(d,m,side)}}
+  // Tanpa lawan, hero kembali ke tugas role-nya.
+  if(!foe&&h!==1&&!(tank&&h!==0&&h!==3&&mate&&Math.hypot(mate.x-d.x,mate.y-d.y)>55)){const p=this.job(h,side,this.clock/60);x=p[0]+Phaser.Math.Between(-9,9);y=p[1]+Phaser.Math.Between(-9,9)}
   if(!foe&&h===1&&this.farm(d,side,time))return;
   x=Phaser.Math.Clamp(x,12,348);y=Phaser.Math.Clamp(y,12,348);
-  this.tweens.add({targets:d,x,y,duration:Math.max(250,Phaser.Math.Distance.Between(d.x,d.y,x,y)*(foe?14:28))/this.spd/(this.mapId===1?1.3:this.mapId===3&&this.clock>=180&&this.clock%180<45&&Math.abs(d.x-d.y)<30?.7:1),ease:'Sine.easeInOut',onComplete:()=>d.setData('home',home)})})}
+  this.tweens.add({targets:d,x,y,duration:Math.max(250,Phaser.Math.Distance.Between(d.x,d.y,x,y)*(foe?45:75))/this.spd/(this.mapId===1?1.3:this.mapId===3&&this.clock>=180&&this.clock%180<45&&Math.abs(d.x-d.y)<30?.7:1),ease:'Sine.easeInOut',onComplete:()=>d.setData('home',home)})})}
  cls(i:number){return HEROES.find(x=>x.name===this.heroes[i])?.cls??0}
  // Efek skill: bentuk menurut kelas hero, warna menurut hero.
  skill(from:Phaser.GameObjects.Container,to:Phaser.GameObjects.Container,i:number){
@@ -97,12 +97,27 @@ class Field extends Phaser.Scene{
   else if(c===2){const o=this.add.circle(from.x,from.y,6,col).setStrokeStyle(2,0xffffff).setDepth(9);this.tweens.add({targets:o,x:to.x,y:to.y,duration:220/this.spd,onComplete:()=>{o.destroy();go(this.add.star(to.x,to.y,n+3,6,14,col),{scale:2.2,angle:120,alpha:0})}})}
   else for(let k=-2;k<=2;k++)go(this.add.ellipse(from.x,from.y,10,3,col).setRotation(Math.atan2(to.y-from.y,to.x-from.x)),{x:to.x+k*7,y:to.y-k*7},Math.abs(k)*40/this.spd)}
  // Jungler membersihkan camp satu per satu sampai habis, lalu camp respawn.
+ // Pola per role. 0 EXP, 1 Jungler, 2 Mid, 3 Gold, 4 Roamer.
+ job(h:number,side:number,min:number):number[]{
+  const at=(l:number,f:number)=>this.pt(LANES[l],side?1-f:f),step=Math.floor(this.clock/40);
+  if(h===0)return at(0,min<10?.46:.4);
+  if(h===3)return at(2,min<10?.46:.4);
+  if(h===2)return min>=2&&step%3===2?at((step>>1)%2?2:0,.4):at(1,.45);
+  if(h===4){const p=at((step+side)%3,.4);return [p[0]+10,p[1]+10]}
+  return campPos(0,side)}
+ // Siapa yang ikut war pada menit ini.
+ joins(h:number,e:Ev){
+  if(['base','lordPush','lordDefense'].includes(e.type)||e.min>=12)return true;
+  if(e.type==='turtle'||e.type==='lord')return h!==3||e.type==='lord';
+  if(h===3)return e.min>=10;
+  if(h===0)return false;
+  return h===1||h===4||e.min>=5}
  farm(d:Phaser.GameObjects.Container,side:number,time:number){
-  const own=this.tac[side]===4?1-side:side;let best=-1,far=1e9;
+  const own=this.tac[side]===4||Math.floor(this.clock/90)%4===3?1-side:side;let best=-1,far=1e9;
   CAMPS.forEach((_,k)=>{const camp=this.jungleCamps[own*CAMPS.length+k],[x,y]=campPos(k,own),r=Math.hypot(d.x-x,d.y-y);if(camp?.visible&&r<far){far=r;best=k}});
   if(best<0)return false;const camp=this.jungleCamps[own*CAMPS.length+best],[x,y]=campPos(best,own);
-  if(far>24){this.tweens.add({targets:d,x,y:y+16,duration:Math.max(250,far*18)/this.spd});return true}
-  if(time>(d.getData('cd')??0)){d.setData('cd',time+600/this.spd);const hp=(camp.getData('hp')??6)-1;camp.setData('hp',hp);
+  if(far>24){this.tweens.add({targets:d,x,y:y+16,duration:Math.max(400,far*70)/this.spd});return true}
+  if(time>(d.getData('cd')??0)){d.setData('cd',time+1400/this.spd);const hp=(camp.getData('hp')??6)-1;camp.setData('hp',hp);
    const s=this.add.arc(x,y,13,0,150,false).setStrokeStyle(3,0xffe27a).setDepth(9);this.tweens.add({targets:s,angle:200,alpha:0,duration:250/this.spd,onComplete:()=>s.destroy()});
    this.tweens.add({targets:camp,x:x+3,duration:60/this.spd,yoyo:true});
    if(hp<=0){camp.setVisible(false).setData('hp',6);const t=this.label(x,y,'+gold').setColor('#ffe27a').setDepth(11);this.tweens.add({targets:t,y:y-18,alpha:0,duration:700/this.spd,onComplete:()=>t.destroy()});this.time.delayedCall(30000/this.spd,()=>camp.setVisible(true))}}
@@ -174,16 +189,16 @@ class Field extends Phaser.Scene{
  const obj=e.type==='turtle'||e.type==='lord',front=this.pt(LANES[e.lane],e.side?.35:.65),all=e.type==='fight'||obj||e.type==='base'||e.type==='lordPush'||e.type==='lordDefense';
   this.dots.forEach((d,i)=>{const h=i%5,side=i<5?0:1;let p=this.pt(LANES[[0,1,1,2,1][h]],side?.6:.4);
    if(e.type==='jungle'){if(side===e.side&&h===1){const k=Math.max(0,CAMPS.findIndex(c=>e.text.includes(c[2]))),[cx,cy]=campPos(k,side),camp=this.jungleCamps[side*CAMPS.length+k];p=[cx,cy+12];this.tweens.add({targets:camp,x:cx+3,duration:60/speed,delay:500/speed,yoyo:true,repeat:5,onComplete:()=>{camp.setAlpha(.2);this.time.delayedCall(3000/speed,()=>camp.setAlpha(1))}})}else if(side===e.side){p=[p[0]+(h-2)*5,p[1]+12]}}
-   else if(e.type==='fight'?([[1,2,4],[1,3,4],[0,1,2,4],[1,2,4]][this.tac[side]]??[0,1,2,4]).includes(h):all||h===1||h===4){const c=obj?this.theme[e.type as 'lord']:e.type==='base'?(e.side?[58,302]:[302,58]):front,a=(side?-.8:2.35)+(h-2)*.55,r=obj?44:30;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
+   else if(e.type==='fight'?([[1,2,4],[1,3,4],[0,1,2,4],[1,2,4]][this.tac[side]]??[0,1,2,4]).includes(h)&&this.joins(h,e):(all&&this.joins(h,e))||h===1||h===4){const c=obj?this.theme[e.type as 'lord']:e.type==='base'?(e.side?[58,302]:[302,58]):front,a=(side?-.8:2.35)+(h-2)*.55,r=obj?44:30;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
    if(e.who){
-    if(!e.who.includes(i)){p=this.spot(h,side,e.st?.form[side]??this.tac[side],e.min);if(e.also?.who===i)p=this.pt(LANES[e.also.lane],side?.4:.6)}
+    if(!e.who.includes(i)||(['fight','turtle','lord'].includes(e.type)&&!e.duel&&i!==e.victim&&!this.joins(h,e))){p=this.job(h,side,e.min);if(h===1)p=campPos(Math.floor(e.min)%6,side);if(e.also?.who===i)p=this.pt(LANES[e.also.lane],side?.4:.6)}
     else if(e.type!=='jungle'){const c=e.type==='turret'?this.pt(LANES[e.lane],e.side?.36-(e.pushIndex??0)*.11+.06:.64+(e.pushIndex??0)*.11-.06):obj?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.duel?.5:e.side?.35:.65),a=(side?-.8:2.35)+(h-2)*.45,r=e.duel?13:28;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
     else{const k=Math.max(0,CAMPS.findIndex(c=>e.text.includes(c[2]))),[cx,cy]=campPos(k,e.text.includes('mencuri')?1-e.side:e.side);p=[cx+(h===4?14:0),cy+12]}}
    d.setData('dead',false).setAlpha(1);
    if(e.st?.dead.includes(i)&&i!==e.victim){const [bx,by]=side?RED:BLUE;d.setData('dead',true).setAlpha(.3).setPosition(bx+(h-2)*9,by);return}
    if(e.ambush&&side===e.side&&(h===1||h===4)){const bush=[[[66,150],[150,66]],[[140,185],[220,175]],[[210,294],[294,210]]][e.lane][side];d.setAlpha(.35);
     this.tweens.add({targets:d,x:bush[0]+(h===1?-6:6),y:bush[1],duration:300/speed,onComplete:()=>this.tweens.add({targets:d,x:p[0],y:p[1],delay:450/speed,duration:150/speed,onStart:()=>d.setAlpha(1)})});return}
-   this.tweens.add({targets:d,x:p[0],y:p[1],duration:500/speed})});
+   this.tweens.add({targets:d,x:p[0],y:p[1],duration:Math.max(600,Math.hypot(p[0]-d.x,p[1]-d.y)*40)/speed})});
   if(obj||e.type==='lordPush'||e.type==='lordDefense')this.monster(e,speed);
   if(e.type==='fight'||e.type==='gank'||e.type==='lordDefense')for(let i=0;i<14;i++){const s=this.add.star(front[0]+Phaser.Math.Between(-22,22),front[1]+Phaser.Math.Between(-22,22),4,2,10,[0xffe27a,0x45c4ff,0xff5468][i%3]).setDepth(5);this.tweens.add({targets:s,alpha:0,scale:2,delay:i*50/speed,duration:450/speed,onComplete:()=>s.destroy()})}
   if(e.type==='base'){const [bx,by]=e.side?BLUE:RED;for(let i=0;i<30;i++){const f=this.add.circle(bx+Phaser.Math.Between(-28,28),by+Phaser.Math.Between(-28,28),7,[0xffd166,0xff6a3d,0xffffff][i%3]).setDepth(10);this.tweens.add({targets:f,alpha:0,scale:3,delay:(600+i*50)/speed,duration:500/speed,onComplete:()=>f.destroy()})}
@@ -209,6 +224,7 @@ export default function Match({result,names,heroes,players,mapId=0,tac,onDone,on
  const idx=Math.min(i,list.length-1),e=list[idx],end=idx===list.length-1;
  useEffect(()=>{if(ready){const all=result.events.filter(x=>x.game===e.game);scene.current!.sync(all.slice(0,all.indexOf(e)));scene.current!.show(e,speed)}},[e,ready]);
  useEffect(()=>{const m=result.maps?.[(e.game??1)-1]??mapId;if(m!==gm){setReady(false);setGm(m)}},[e]);
+ useEffect(()=>{if(ready&&scene.current)scene.current.spd=speed},[speed,ready]);
  const [over,setOver]=useState(false),[mute,setMute]=useState(isMuted);
  // Caster dan efek suara mengikuti kejadian di layar.
  useEffect(()=>{if(!ready)return;const team=names[e.side],first=result.events.find(x=>x.game===e.game&&(x.type==='gank'||x.type==='fight'))===e;
