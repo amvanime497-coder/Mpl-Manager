@@ -14,8 +14,7 @@ export const tacticOf=(team:string)=>hash(team)%TACTICS.length;
 
 export default function Analisis({foe}:{foe:Team}){
  return <section className="panel my-3"><div className="flex items-center gap-2"><Crest name={foe.name} size={40}/><h2 className="!my-0">Analisis {foe.name}</h2></div>
-  <p className="my-2 font-bold">Peluang menang per game: <span className="text-teal-300">{WIN_CHANCE*100}% kita</span> : <span className="text-rose-300">{100-WIN_CHANCE*100}% lawan</span></p>
-  <p>Taktik yang dipakai: <b>{TACTICS[tacticOf(foe.name)]}</b></p>
+  <p className="my-2">Taktik yang dipakai: <b>{TACTICS[tacticOf(foe.name)]}</b></p>
   {foe.players.slice(0,5).map((p,i)=><div key={p.name} className="row"><Avatar name={p.name} team={foe.name} size={36}/>
    <span className="flex-1">{p.name} <small>({ROLES[i]}, OVR {ovr(p)})</small>
    <small className="block">{heroPool(p.name,i).map((h,k)=>`${HEROES[h].name} ${USE[k]}% (power ${HEROES[h].power})`).join(', ')}</small></span></div>)}
