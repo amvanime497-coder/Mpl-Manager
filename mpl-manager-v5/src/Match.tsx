@@ -108,7 +108,7 @@ class Field extends Phaser.Scene{
  show(e:Ev,speed:number){
   this.over=false;this.tweens.resumeAll();this.spd=speed;this.dots.forEach(d=>{this.tweens.killTweensOf(d);d.setData('home',null).setAlpha(1)});
   // Kamera sinematik: zoom ke lokasi aksi.
-  const hot=['fight','gank','turtle','lord','lordDefense'].includes(e.type),focus=e.duel?this.pt(LANES[e.lane],.5):e.type==='turtle'||e.type==='lord'||e.type==='lordDefense'?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.side?.35:.65),cam=this.cameras.main;
+  const hot=['turret','fight','gank','turtle','lord','lordDefense'].includes(e.type),focus=e.duel?this.pt(LANES[e.lane],.5):e.type==='turtle'||e.type==='lord'||e.type==='lordDefense'?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.side?.35:.65),cam=this.cameras.main;
   cam.pan(hot?Phaser.Math.Clamp(focus[0],e.duel?50:105,e.duel?310:255):180,hot?Phaser.Math.Clamp(focus[1],e.duel?50:105,e.duel?310:255):180,500/speed,'Sine.easeInOut',true);cam.zoomTo(e.duel?4.2:hot?2.8:2,500/speed,'Sine.easeInOut',true);
   if(e.streak)cam.shake(400/speed,.008);
   if(e.victim!==undefined)this.down(1-e.side,e.victim);
@@ -121,7 +121,7 @@ class Field extends Phaser.Scene{
    else if(e.type==='fight'?([[1,2,4],[1,3,4],[0,1,2,4],[1,2,4]][this.tac[side]]??[0,1,2,4]).includes(h):all||h===1||h===4){const c=obj?this.theme[e.type as 'lord']:e.type==='base'?(e.side?[58,302]:[302,58]):front,a=(side?-.8:2.35)+(h-2)*.55,r=obj?44:30;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
    if(e.who){const L=[0,1,1,2,2];
     if(!e.who.includes(i)){p=h===1?campPos(side?3:0,side):this.pt(LANES[h===4&&e.min>=12?1:L[h]],side?.66:.34)}
-    else if(e.type!=='jungle'){const c=obj?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.duel?.5:e.side?.35:.65),a=(side?-.8:2.35)+(h-2)*.45,r=e.duel?13:28;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
+    else if(e.type!=='jungle'){const c=e.type==='turret'?this.pt(LANES[e.lane],e.side?.36-(e.pushIndex??0)*.11+.06:.64+(e.pushIndex??0)*.11-.06):obj?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.duel?.5:e.side?.35:.65),a=(side?-.8:2.35)+(h-2)*.45,r=e.duel?13:28;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
     else{const k=Math.max(0,CAMPS.findIndex(c=>e.text.includes(c[2]))),[cx,cy]=campPos(k,e.text.includes('mencuri')?1-e.side:e.side);p=[cx+(h===4?14:0),cy+12]}}
    d.setAlpha(1);
    if(e.ambush&&side===e.side&&(h===1||h===4)){const bush=[[[66,150],[150,66]],[[140,185],[220,175]],[[210,294],[294,210]]][e.lane][side];d.setAlpha(.35);
@@ -131,7 +131,11 @@ class Field extends Phaser.Scene{
   if(e.type==='fight'||e.type==='gank'||e.type==='lordDefense')for(let i=0;i<14;i++){const s=this.add.star(front[0]+Phaser.Math.Between(-22,22),front[1]+Phaser.Math.Between(-22,22),4,2,10,[0xffe27a,0x45c4ff,0xff5468][i%3]).setDepth(5);this.tweens.add({targets:s,alpha:0,scale:2,delay:i*50/speed,duration:450/speed,onComplete:()=>s.destroy()})}
   if(e.type==='base'){const [bx,by]=e.side?BLUE:RED;for(let i=0;i<30;i++){const f=this.add.circle(bx+Phaser.Math.Between(-28,28),by+Phaser.Math.Between(-28,28),7,[0xffd166,0xff6a3d,0xffffff][i%3]).setDepth(10);this.tweens.add({targets:f,alpha:0,scale:3,delay:(600+i*50)/speed,duration:500/speed,onComplete:()=>f.destroy()})}
    this.time.delayedCall(1900/speed,()=>this.add.circle(bx,by,36,0x111111,.85).setDepth(2));this.cameras.main.shake(900/speed,.006)}
-  if(e.type==='turret'){const enemy=1-e.side,index=e.lane+(2-(e.pushIndex??0))*3;this.towers[enemy][index]?.setAlpha(.12)}
+  // Turret jatuh bertahap: wave datang, dipukul beberapa kali, baru hancur.
+  if(e.type==='turret'){const t=this.towers[1-e.side][e.lane+(2-(e.pushIndex??0))*3];if(t){
+   for(let j=0;j<4;j++){const m=this.add.circle(...(this.pt(LANES[e.lane],e.side?.6:.4) as [number,number]),3,COL[e.side]).setStrokeStyle(1,0xffffff).setDepth(2);this.tweens.add({targets:m,x:t.x+(j-1.5)*6,y:t.y+9,delay:j*100/speed,duration:900/speed,onComplete:()=>this.time.delayedCall(1200/speed,()=>m.destroy())})}
+   for(let j=0;j<6;j++)this.time.delayedCall((1000+j*220)/speed,()=>{const f=this.add.circle(t.x,t.y-6,7,0xffd166,.85).setDepth(9);this.tweens.add({targets:f,scale:2,alpha:0,duration:200/speed,onComplete:()=>f.destroy()});t.setAlpha(1-j*.1)});
+   this.time.delayedCall(2400/speed,()=>{t.setAlpha(.12).setScale(.7);this.cameras.main.shake(250/speed,.006)})}}
   if(e.type==='lordPush'){const enemy=1-e.side,index=e.lane+(2-(e.pushIndex??0))*3;this.towers[enemy][index]?.setAlpha(.12)}
  }
 }
@@ -165,7 +169,7 @@ export default function Match({result,names,heroes,players,mapId=0,tac,onDone,on
  useEffect(()=>{if(!ready)return;const s=scene.current!.scene;if(pause)s.pause();else s.resume()},[pause,ready]);
  useEffect(()=>{if(idx===lag&&!lagDone.current){lagDone.current=true;setPause('Technical pause: koneksi salah satu pemain tidak stabil.')}},[idx]);
  useEffect(()=>{if(onTactic&&e.min>=10&&!talked.current&&!end){talked.current=true;setPause('Diskusi tengah game: pertahankan atau ganti taktik?')}},[idx]);
- useEffect(()=>{if(end||pause||!ready)return;const t=setTimeout(()=>setI(idx+1),(e.type==='lord'?2200:e.type==='lordPush'?3000:e.type==='lordDefense'?1800:e.type==='turtle'?2000:e.type==='jungle'?1600:1100)*2.2/speed);return()=>clearTimeout(t)},[idx,speed,end,pause,ready]);
+ useEffect(()=>{if(end||pause||!ready)return;const t=setTimeout(()=>setI(idx+1),(e.type==='lord'?2200:e.type==='lordPush'?3000:e.type==='lordDefense'?1800:e.type==='turtle'?2000:e.type==='jungle'?1600:e.type==='turret'?1600:1100)*2.2/speed);return()=>clearTimeout(t)},[idx,speed,end,pause,ready]);
  return <div>
   <div className="panel mb-2"><div className="flex items-center justify-between gap-2"><b>{MAPS[mapId]?.name??MAPS[0].name}</b><small>Best of 3 · Map pertandingan</small></div><p className="text-xs opacity-70">{MAPS[mapId]?.desc}</p><p className="text-xs font-bold text-amber-300">Skor seri: {result.gameScores?.slice(0,end?undefined:-1).filter(g=>g[0]===1).length??0} - {result.gameScores?.slice(0,end?undefined:-1).filter(g=>g[1]===1).length??0} (BO3)</p></div>
   <div className="panel flex justify-between items-center num text-2xl"><span className="text-sky-400 w-2/5">{names[0]} <b className="text-4xl">{e.kills[0]}</b></span><span>GAME {e.game??1} · {Math.floor(e.min)}:00</span><span className="text-rose-400 w-2/5 text-right"><b className="text-4xl">{e.kills[1]}</b> {names[1]}</span></div>
