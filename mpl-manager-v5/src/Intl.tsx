@@ -1,6 +1,6 @@
-// Turnamen internasional (MSC / M Series): bracket 8 tim, satu laga BO3 per hari.
+// Turnamen internasional (Piala Samudra / World Crown): bracket 8 tim, satu laga BO3 per hari.
 import {LEAGUES,makeTeams,Team} from './data';
-import {simulateBO3,sumPts,Result} from './engine';
+import {simulateBO3,needFor,sumPts,Result} from './engine';
 import {draft} from './Watch';
 import {record,top,Stats} from './world';
 import {Crest} from './ui';
@@ -8,7 +8,7 @@ import {Crest} from './ui';
 export type Played={a:number;b:number;w:number;score:number[];mvp:string};
 // me = indeks tim kita di teams, -1 bila tidak lolos.
 export type Tour={name:string;teams:Team[];me:number;played:Played[];stats:Stats};
-export const tourName=(season:number)=>season%2?'MSC':'M Series';
+export const tourName=(season:number)=>season%2?'Piala Samudra':'World Crown';
 export const ROUND=(i:number)=>i<4?`Perempat final ${i+1}`:i<6?`Semifinal ${i-3}`:'Grand final';
 const shuffle=<T,>(a:T[])=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 
@@ -30,7 +30,7 @@ export function advance(t:Tour,games:Result[]):Tour{
  const [a,b]=pair(t,t.played.length),score=[0,1].map(s=>games.filter(g=>g.winner===s).length),mvp=games[games.length-1].mvp;
  return {...t,played:[...t.played,{a,b,w:score[0]>score[1]?a:b,score,mvp}],stats:record(t.stats,[t.teams[a],t.teams[b]],sumPts(games),mvp)}}
 export function skip(t:Tour):Tour{
- const [a,b]=pair(t,t.played.length),r=simulateBO3(t.teams[a],t.teams[b],draft().picks);
+ const [a,b]=pair(t,t.played.length),r=simulateBO3(t.teams[a],t.teams[b],draft().picks,[0,0],Math.random,needFor(ROUND(t.played.length)));
  const games=r.gameScores!.map(s=>({...r,winner:s[0]?0:1}));
  // pts milik BO3 sudah total, jadi hanya dihitung sekali.
  return advance(t,games.map((g,i)=>i?{...g,pts:{}}:g))}
