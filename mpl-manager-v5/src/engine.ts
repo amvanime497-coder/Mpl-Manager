@@ -26,7 +26,8 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
  // Turret jatuh satu per satu. Pemenang wajib menghabiskan 9 turret sebelum base.
  let lordBy=-1;
  const spread=(n:number,from:number,to:number)=>[...Array(n)].map((_,i)=>from+Math.round(i*(to-from)/Math.max(1,n-1)));
- const plan=[0,1].map(()=>spread(3+Math.floor(rnd()*3),3,siegeStart-1));
+ // Turret direbut lewat war: tim yang menang duel yang menghancurkan.
+ const slots=spread(6+Math.floor(rnd()*5),3,siegeStart-1);
  const breakTurret=(s:number)=>{const e=1-s,max=Math.max(...laneTowers[e]);if(max<=0)return -1;
   const open=[0,1,2].filter(i=>laneTowers[e][i]===max),l=open[Math.floor(rnd()*open.length)],tier=3-max,lord=lordBy===s;if(lord)lordBy=-1;
   laneTowers[e][l]--;towers[e]--;gold[s]+=1.7;
@@ -52,16 +53,17 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
    if(lordWinner!==s){add(enemy,'lordDefense',`${T[enemy].name} berhasil mengusir Lord dari area pit sebelum push`,lordLane);}
    else lordBy=s;
   }
-  [0,1].forEach(x=>{if(plan[x].includes(min))breakTurret(x)});
+  if(slots.includes(min)){const x=duel(min);if(towers[1-x]>3)breakTurret(x)}
   min++;
  }
  // Penyerang ditentukan dari keadaan game saat itu (kekuatan, gold, kill), jadi comeback tetap bisa terjadi.
- const w=duel(siegeStart),e=1-w;let l=Math.floor(rnd()*3);
+ // War terakhir dimenangkan tim yang turretnya lebih banyak; kalau sama, baru diadu.
+ const w=towers[0]===towers[1]?duel(siegeStart):towers[0]>towers[1]?0:1,e=1-w;let l=Math.floor(rnd()*3);
  kills[w]+=3;kills[e]+=Math.floor(rnd()*2);gold[w]+=2;
  const star=lineup(w)[Math.floor(rnd()*5)];score[star.name]=(score[star.name]||0)+3;
  add(w,'fight',`WAR PENENTUAN! ${T[w].name} memenangkan team fight dan mulai mengepung ${lanes[l]} lane`,l);
- const last=spread(towers[e],siegeStart+1,duration-1);
- for(min=siegeStart+1;min<duration;min++)if(last.includes(min))l=breakTurret(w);
+ const left=towers[e],span=duration-1-siegeStart;
+ for(let k=0;k<left;k++){min=siegeStart+1+Math.floor(k*span/left);l=breakTurret(w)}
  min=duration;
  add(w,'base',`${T[w].name} menghancurkan base lawan di menit ${duration}!`,l);
  return {winner:w,events,mvp:[...lineup(w)].sort((x,y)=>(score[y.name]||0)-(score[x.name]||0))[0].name,pts:score};
