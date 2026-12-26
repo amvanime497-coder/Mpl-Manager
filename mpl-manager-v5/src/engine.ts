@@ -13,9 +13,9 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
  // Taktik tim kita bisa diganti di tengah game (scrim).
  const tc=(side:number,m:number)=>(side===0?changes.filter(c=>c.min<=m).pop()?.t:undefined)??tactic[side];
  // Comeback hanya mungkin di sebagian kecil game.
- const canEpic=rnd()<.4;
+ const canEpic=false; // comeback hanya lewat undian saat turret sisa 4
  const teamRating=(side:number)=>{const ps=lineup(side),avg=ps.reduce((v,p)=>v+ovr(p),0)/5;const roles=ps.filter(p=>['EXP','Jungler','Mid','Gold','Roamer'].includes(p.role)).length;return avg+(roles===5?1.3:-1.5)+(COACHES[T[side].coach??0]?.boost??0)+(T[side].bonus??0)};
- const strength=(side:number,min:number)=>{let v=teamRating(side);lineup(side).forEach((p,i)=>{const h=HEROES[picks[side][i]??autoPick([],i)];v+=(h.power-80)*.075+((p.cond??90)-90)*.035+((p.morale??70)-70)*.025;if(picks[1-side]?.some(j=>counters(h,HEROES[j])))v+=.35});const t=tc(side,min);if(canEpic&&min>=14&&kills[1-side]-kills[side]>=8)v+=1.5;if(t===0)v+=min>=8?.8:0;if(t===2)v+=min<12?-.5:1.2;if(t===3)v+=min<14?1.2:-.6;const pl:number[]=(T[side] as any).plan??[];v+=(pl[0]??0)*.6+(pl[4]??0)*.6;if(min<=10)v+=(pl[1]??0)*1.2;if(lordCount>0)v+=(pl[2]??0)*1.2;if(kills[1-side]>kills[side])v+=(pl[3]??0)*1.2;return v+gold[side]*.018+(power(side)-power(1-side))*.6};
+ const strength=(side:number,min:number)=>{let v=teamRating(side);lineup(side).forEach((p,i)=>{const h=HEROES[picks[side][i]??autoPick([],i)];v+=(h.power-80)*.075+((p.cond??90)-90)*.035+((p.morale??70)-70)*.025;if(picks[1-side]?.some(j=>counters(h,HEROES[j])))v+=.35});const t=tc(side,min);if(canEpic&&min>=14&&kills[1-side]-kills[side]>=8)v+=1.5;if(t===0)v+=min>=8?.8:0;if(t===2)v+=min<12?-.5:1.2;if(t===3)v+=min<14?1.2:-.6;const pl:number[]=(T[side] as any).plan??[];v+=(pl[0]??0)*.6+(pl[4]??0)*.6;if(min<=10)v+=(pl[1]??0)*1.2;if(lordCount>0)v+=(pl[2]??0)*1.2;if(kills[1-side]>kills[side])v+=(pl[3]??0)*1.2;v+=Math.max(0,towers[1-side]-towers[side])*1.3;return v+gold[side]*.012+(power(side)-power(1-side))*.6};
  const duel=(min:number,bonus=[0,0])=>{const d=(strength(0,min)+bonus[0])-(strength(1,min)+bonus[1]);const chance=Math.max(.12,Math.min(.88,1/(1+Math.exp(-d/13))));return rnd()<chance?0:1};
  // Perintah dari ruang ganti untuk tim kita (side 0).
  const orders:string[]=(a as any).orders??[],has=(x:string)=>orders.includes(x),said=new Set<string>();
@@ -89,21 +89,25 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
    if(press[side2][l]>=4&&min>=4&&towers[1-side2]>4){press[side2][l]=0;breakTurret(side2,l)}}
   min++;
  }
- // Comeback: tim yang tertinggal (turret, lalu kill) masih bisa memenangkan war terakhir.
- // Manajer manusia (side 0) 60%, bot 20%.
- const behind=towers[0]!==towers[1]?(towers[0]<towers[1]?0:1):kills[0]!==kills[1]?(kills[0]<kills[1]?0:1):-1;
- // Bot tidak bisa comeback kalau lawannya sudah unggul 2 turret atau lebih.
- const mine=(a as any).human&&behind===0;
- const turned=behind>=0&&(mine||Math.abs(towers[0]-towers[1])<2)&&rnd()<(mine?.6:.2);
- back.fill(0);const w=behind<0?duel(siegeStart):turned?behind:1-behind,e=1-w;let l=Math.floor(rnd()*3);min=siegeStart;
+ back.fill(0);let w=towers[0]===towers[1]?duel(siegeStart):towers[0]>towers[1]?0:1,e=1-w,l=Math.floor(rnd()*3);min=siegeStart;
+ const five=(x:number)=>[0,1,2,3,4].map(r=>x*5+r),both=()=>[...five(0),...five(1)];
  kills[w]+=3;kills[e]+=Math.floor(rnd()*2);gold[w]+=2;
- const star=lineup(w)[Math.floor(rnd()*5)];score[star.name]=(score[star.name]||0)+3;
  if(w===0){if(has('kill'))kills[0]+=5;if(has('farm')){gold[0]+=3;duration+=3}if(has('base'))duration=Math.max(siegeStart+3,duration-3)}
- add(w,'fight',`WAR PENENTUAN! ${T[w].name} memenangkan team fight dan mulai mengepung ${lanes[l]} lane`,l,turned?{streak:'EPIC COMEBACK'}:{});
- const five=(s:number)=>[0,1,2,3,4].map(r=>s*5+r);
- const left=towers[e],span=duration-1-siegeStart;
- for(let k=0;k<left;k++){min=siegeStart+1+Math.floor(k*span/left);if(k%3===0)add(e,'farm',`${T[e].name} respawn, membersihkan wave dan bertahan di depan turret`,l,{who:[...five(e),...five(w)]});
-  const n=events.length;l=breakTurret(w);if(events.length>n)events[n].who=[...five(w),e*5+2,e*5+4]}
+ add(w,'fight',`WAR PENENTUAN! ${T[w].name} memenangkan team fight dan mulai mengepung ${lanes[l]} lane`,l);
+ // Comeback diundi satu kali, saat tim terdesak tinggal maksimal 4 turret.
+ let rolled=false,waves=0;
+ while(towers[e]>0){
+  min=Math.min(duration-1,min+(waves%2));
+  if(!rolled&&towers[e]<=4){rolled=true;
+   if(rnd()<((a as any).human&&e===0?.2:.08)){[w,e]=[e,w];kills[w]+=4;duration+=4;
+    add(w,'fight',`EPIC COMEBACK! ${T[w].name} memenangkan war di depan base dan berbalik menyerang`,l,{streak:'EPIC COMEBACK',who:both(),victim:e*5+1});continue}}
+  // Tim terdesak tetap melawan: bertahan, menang war, kadang mencuri turret.
+  if(waves%3===2&&rnd()<.6&&towers[e]>1){kills[e]+=1;add(e,'fight',`PERLAWANAN! ${T[e].name} memukul mundur ${T[w].name} di ${lanes[l]} lane`,l,{who:both(),victim:w*5+Math.floor(rnd()*4)});
+   if(towers[w]>2&&rnd()<.35)breakTurret(e);back.fill(0)}
+  else if(waves%3===0)add(e,'farm',`${T[e].name} membersihkan wave dan bertahan di depan turret`,l,{who:both()});
+  const n=events.length;l=breakTurret(w);if(events.length>n)events[n].who=[...five(w),e*5+2,e*5+4];waves++;
+ }
+ const star=lineup(w)[Math.floor(rnd()*5)];score[star.name]=(score[star.name]||0)+3;
  min=duration;
  add(w,'base',`${T[w].name} menghancurkan base lawan di menit ${duration}!`,l);
  return {winner:w,events,mvp:[...lineup(w)].sort((x,y)=>(score[y.name]||0)-(score[x.name]||0))[0].name,pts:score};
