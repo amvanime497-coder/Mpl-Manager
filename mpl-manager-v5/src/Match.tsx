@@ -64,7 +64,7 @@ class Field extends Phaser.Scene{
   g.setVisible(false);this.add.image(180,180,'map').setDisplaySize(360,360).setDepth(-1);
   this.ready?.()}
  // AI: hero yang sedang tidak menjalankan perintah tetap bergerak, menyerang, atau farming.
- own=0;
+ own=0;back?:Phaser.Time.TimerEvent;
  // Recall: HP sekarat, menjauh dari musuh, channel 3 detik, pulang dengan HP penuh.
  stopRecall(d:Phaser.GameObjects.Container){(d.getData('ring') as Phaser.GameObjects.Arc|null)?.destroy();d.setData('ring',null).setData('ch',0)}
  recall(d:Phaser.GameObjects.Container,i:number,time:number){const side=i<5?0:1,[bx,by]=side?RED:BLUE,hp=d.getByName('hp') as Phaser.GameObjects.Rectangle;
@@ -195,8 +195,14 @@ class Field extends Phaser.Scene{
  show(e:Ev,speed:number){
   this.over=false;this.tweens.resumeAll();this.spd=speed;this.dots.forEach(d=>{this.tweens.killTweensOf(d);this.stopRecall(d);d.setData('home',null).setAlpha(1)});
   // Kamera sinematik: zoom ke lokasi aksi.
-  const hot=['turret','fight','gank','turtle','lord','lordDefense'].includes(e.type),focus=e.duel?this.pt(LANES[e.lane],.5):e.type==='turtle'||e.type==='lord'||e.type==='lordDefense'?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.side?.35:.65),cam=this.cameras.main;
-  cam.pan(hot?Phaser.Math.Clamp(focus[0],e.duel?50:105,e.duel?310:255):180,hot?Phaser.Math.Clamp(focus[1],e.duel?50:105,e.duel?310:255):180,500/speed,'Sine.easeInOut',true);cam.zoomTo(e.duel?4.2:hot?2.8:2,500/speed,'Sine.easeInOut',true);
+  // Map selalu penuh. Zoom hanya untuk duel 1 lawan 1 dan war besar, lalu kembali penuh.
+  const war=e.type==='fight'||e.type==='lordDefense',hot=!!e.duel||war,cam=this.cameras.main;
+  const focus=e.duel?this.pt(LANES[e.lane],.5):e.type==='lordDefense'?this.theme.lord:this.pt(LANES[e.lane],e.side?.35:.65);
+  const view=(x:number,y:number,z:number)=>{cam.pan(x,y,500/speed,'Sine.easeInOut',true);cam.zoomTo(z,500/speed,'Sine.easeInOut',true)};
+  this.back?.remove();this.back=undefined;
+  if(hot){const min=e.duel?60:120;view(Phaser.Math.Clamp(focus[0],min,360-min),Phaser.Math.Clamp(focus[1],min,360-min),e.duel?3.6:2.7);
+   this.back=this.time.delayedCall(2200/speed,()=>view(180,180,2))}
+  else view(180,180,2);
   if(e.streak)cam.shake(400/speed,.008);
   if(e.victim!==undefined)this.down(1-e.side,e.victim);
   // Objektif yang sudah dikalahkan atau selesai push hilang dari map.
