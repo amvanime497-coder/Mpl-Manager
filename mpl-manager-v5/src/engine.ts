@@ -1,7 +1,7 @@
 import {COACHES} from './coaches';
 import {Team,Hero,HEROES,ovr} from './data';
-export const TACTICS=['1-3-1: tekan lane samping','1-2-2: standar','4-1: split push','Ambush: sembunyi di semak'];
-export type Ev={min:number;side:number;type:'farm'|'jungle'|'gank'|'fight'|'turtle'|'lord'|'lordPush'|'lordDefense'|'turret'|'base';text:string;lane:number;kills:number[];towers:number[];game?:number;pushIndex?:number;streak?:string;ambush?:boolean};
+export const TACTICS=['1-3-1: tekan lane samping','1-2-2: standar','4-1: split push','Ambush: sembunyi di semak','Invade: curi buff lawan','Protect Gold: jaga marksman','Fast push: incar turret','Objektif: fokus Turtle & Lord'];
+export type Ev={min:number;side:number;type:'farm'|'jungle'|'gank'|'fight'|'turtle'|'lord'|'lordPush'|'lordDefense'|'turret'|'base';text:string;lane:number;kills:number[];towers:number[];game?:number;pushIndex?:number;streak?:string;ambush?:boolean;who?:number[];duel?:boolean;victim?:number};
 export type Result={winner:number;events:Ev[];mvp:string;gameScores?:number[][];pts?:Record<string,number>};
 export const autoPick=(taken:number[],role:number)=>{const choices=HEROES.map((h,i)=>({h,i})).filter(x=>x.h.role===role&&!taken.includes(x.i));return (choices.sort((a,b)=>b.h.power-a.h.power)[0]??{i:0}).i};
 export const counters=(a:Hero,b:Hero)=>(a.cls+1)%5===b.cls;
@@ -22,8 +22,8 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
  const NOTE:Record<string,[Ev['type'],string]>={lord:['lord','kumpul di pit Lord'],turtle:['turtle','rotasi ambil Turtle'],guard:['gank','Roamer menjaga teman'],ambush:['gank','menyergap dari semak'],kill:['fight','kejar kill'],farm:['jungle','farming camp'],base:['base','langsung hancurkan base']};
  const lanes=['EXP','Mid','Gold'];let min=1,lordCount=0,comeback=false;
  // Durasi diacak 14-30 menit. Kalau kekuatan tim jomplang, game cenderung lebih cepat.
- let duration=14+Math.floor(rnd()*17);
- if(Math.abs(teamRating(0)-teamRating(1))>4&&rnd()<.5)duration=Math.max(14,duration-5);
+ let duration=19+Math.floor(rnd()*12);
+ if(Math.abs(teamRating(0)-teamRating(1))>4&&rnd()<.5)duration=Math.max(19,duration-5);
  // Fase pengepungan: war penentu, turret jatuh satu per satu (jeda 2 menit), lalu base.
  const siegeStart=duration-7;
  // Turret jatuh satu per satu. Pemenang wajib menghabiskan 9 turret sebelum base.
@@ -35,27 +35,40 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
   const open=[0,1,2].filter(i=>laneTowers[e][i]===max),l=open[Math.floor(rnd()*open.length)],tier=3-max,lord=lordBy===s;if(lord)lordBy=-1;
   laneTowers[e][l]--;towers[e]--;gold[s]+=1.7;
   add(s,lord?'lordPush':'turret',`${lord?'Lord dan ':''}${T[s].name} menghancurkan turret ${['outer','inner','base'][tier]} di ${lanes[l]} lane`,l,{pushIndex:tier});return l};
- const add=(side:number,type:Ev['type'],text:string,lane:number,extra:Partial<Ev>={})=>{const k=side===0?orders.find(o=>NOTE[o]?.[0]===type&&!said.has(o)):undefined;if(k){said.add(k);text=`Sesuai instruksi (${NOTE[k][1]}): ${text}`}events.push({min,side,type,text,lane,kills:[...kills],towers:[...towers],...extra})};
+ const add=(side:number,type:Ev['type'],text:string,lane:number,extra:Partial<Ev>={})=>{const k=side===0?orders.find(o=>NOTE[o]?.[0]===type&&!said.has(o)):undefined;if(k){said.add(k);text=`Sesuai instruksi (${NOTE[k][1]}): ${text}`}if(kills[0]+kills[1]>0&&!events.some(v=>v.kills[0]+v.kills[1]>0)){extra={...extra,streak:'FIRST BLOOD'};text=`FIRST BLOOD untuk ${T[side].name}! ${text}`}events.push({min,side,type,text,lane,kills:[...kills],towers:[...towers],...extra})};
  // Turret outer baru bisa jatuh menit 4, inner menit 8, base turret menit 12.
  const unlock=[4,8,12];
+ // Tiap role punya tugas sendiri, bobotnya mengikuti strategi masing-masing tim.
+ // Index peran: 0 EXP, 1 Jungler, 2 Mid, 3 Gold, 4 Roamer.
+ const who=(side:number,...r:number[])=>r.map(x=>side*5+x),nm=(side:number,r:number)=>`${lineup(side)[r].name} (${HEROES[picks[side][r]].name})`;
+ const pt=(p:number,v:number)=>{const n=lineup(Math.floor(p/5))[p%5].name;score[n]=(score[n]||0)+v};
+ const kill=(s:number,killer:number,dead:number)=>{kills[s]++;gold[s]+=1;pt(s*5+killer,2);return {victim:(1-s)*5+dead}};
  while(min<siegeStart){
-  const lane=Math.floor(rnd()*3),roll=rnd();
-  // Farming jungle adalah aktivitas rutin, bukan setiap menit team fight.
-  const type:Ev['type']=min<3?'farm':roll<.34?'jungle':roll<.44?'gank':roll<.52?'fight':roll<.69?'turret':min<=10&&roll<.82?'turtle':'farm';
-  const s=duel(min,type==='turtle'?[has('turtle')?12:0,has('noturtle')?12:0]:type==='gank'&&(has('guard')||has('ambush'))?[10,0]:[0,0]),hero=Math.floor(rnd()*5),p=T[s].players[hero];let text='';
-  if(type==='farm'){gold[s]+=.7;text=`${T[s].name} mengamankan minion wave di ${lanes[lane]} lane`;add(s,type,text,lane)}
-  if(type==='jungle'){const j=jungler(s),camps=['Purple Buff','Red Buff','Lithowanderer','Fire Beetle','Lava Golem','Scaled Lizard','Crab'];const camp=camps[Math.floor(rnd()*camps.length)];gold[s]+=1.15;score[j.name]=(score[j.name]||0)+.5;text=`${j.name} (${T[s].name}) melakukan jungling dan mengamankan ${camp}`;add(s,type,text,lane)}
-  if(type==='gank'){kills[s]++;gold[s]+=1;const j=jungler(s);const ambush=rnd()<(s===0&&has('ambush')?.95:tc(s,min)===3?.8:.2);text=ambush?`AMBUSH! ${j.name} muncul dari semak di ${lanes[lane]} lane`:`${j.name} melakukan rotasi dan gank di ${lanes[lane]} lane`;score[j.name]=(score[j.name]||0)+1;add(s,type,text,lane,{ambush})}
-  if(type==='fight'){const epic=canEpic&&!comeback&&min>=12&&kills[1-s]-kills[s]>=8;if(epic){comeback=true;gold[s]+=8;kills[s]+=3;}const x=rnd(),k=x<.03?5:x<.12?4:x<.28?3:x<.58?2:1,streak=['','','DOUBLE KILL','TRIPLE KILL','MANIAC','SAVAGE'][k];kills[s]+=k+Math.floor(rnd()*3);kills[1-s]+=Math.floor(rnd()*3);gold[s]+=1.5;text=streak?`${streak}! ${p.name} (${T[s].name}) di ${lanes[lane]} lane`:`${p.name} mendapat kill di team fight ${lanes[lane]} lane`;score[p.name]=(score[p.name]||0)+k*2;add(s,type,epic?`EPIC COMEBACK! ${T[s].name} membalikkan keadaan lewat war di ${lanes[lane]} lane`:text,lane,{streak:epic?'EPIC COMEBACK':streak})}
-  if(type==='turtle'){gold[s]+=1.8;kills[s]+=2;kills[1-s]+=1;text=`${T[s].name} mengamankan Turtle`;add(s,type,text,lane)}
-  if(type==='turret'){text=`${T[s].name} menekan pertahanan lawan`;add(s,'farm',text,lane)}
-  if(min>=7&&min%6===1&&type!=='turtle'&&type!=='turret'){
-   // Lord hanya bergerak di satu lane. Tim lawan dapat melakukan defense sebelum turret terkena hit.
-   lordCount++;const L=has('lord')?duel(min,[14,0]):has('skiplord')?duel(min,[0,14]):s,lordLane=lane,enemy=1-L;gold[L]+=2.5;kills[L]+=3+Math.floor(rnd()*3);kills[1-L]+=Math.floor(rnd()*3);const lordWinner=duel(min,[1.8,1.8]);
-   add(L,'lord',`${T[L].name} mengamankan Lord setelah perebutan objektif`,lordLane);
-   if(lordWinner!==L){add(enemy,'lordDefense',`${T[enemy].name} berhasil mengusir Lord dari area pit sebelum push`,lordLane);}
-   else lordBy=L;
-  }
+  const s=duel(min),e=1-s,t=tc(s,min),late=min>=12,lane=Math.floor(rnd()*3);
+  // [farm jungle, curi buff, gold farm, mid rotasi, roam jaga gold, duel 1v1, solo push, gank, war]
+  const w=[3,1,late?0:2,2,1.5,1.2,1,1.5,late?2.5:.6];
+  if(t===0){w[6]+=1;w[7]+=1}if(t===2)w[6]+=3;if(t===3)w[7]+=3;if(t===4){w[1]+=4;w[7]+=1}if(t===5){w[4]+=3;w[2]*=1.6}if(t===6)w[6]+=3;if(t===7)w[8]+=1.5;
+  let r=rnd()*w.reduce((a,b)=>a+b,0),act=w.findIndex(v=>(r-=v)<0);if(min<3)act=[0,2,3,0][Math.floor(rnd()*4)];
+  const turtle=min>=2&&min<=10&&min%(t===7?3:4)===2,lordTime=late&&min%(t===7?3:4)===0;
+  if(turtle){const L=duel(min,[has('turtle')?12:0,has('noturtle')?12:0]),expIn=tc(L,min)!==2&&rnd()<.5;gold[L]+=1.8;
+   add(L,'turtle',`${nm(L,1)}, Mid, dan Roamer ${T[L].name} mengamankan Turtle. EXP ${expIn?'ikut membantu':'tetap di lane'}, Gold tetap farming`,1,{who:[...who(L,1,2,4,...(expIn?[0]:[])),...who(1-L,1,4)]})}
+  else if(lordTime){lordCount++;const L=has('lord')?duel(min,[14,0]):has('skiplord')?duel(min,[0,14]):duel(min),E=1-L,split=tc(E,min)===2||tc(E,min)===6;gold[L]+=2.5;
+   const join=who(L,0,1,2,3,4),def=who(E,...(split?[1,2,3,4]:[0,1,2,3,4]));
+   add(L,'lord',`${T[L].name} merebut Lord${split?`, sementara EXP ${T[E].name} memilih tidak ikut`:''}`,1,{who:[...join,...def]});
+   if(split){pt(E*5,2);if(towers[L]>4){const old=lordBy;lordBy=-1;breakTurret(E);lordBy=old}}
+   if(duel(min,[1.8,1.8])!==L)add(E,'lordDefense',`${T[E].name} membersihkan Lord sebelum sempat push`,1,{who:[...def,...join]});else lordBy=L}
+  else if(act===0){gold[s]+=1.1;pt(s*5+1,.5);add(s,'jungle',`${nm(s,1)} farming ${rnd()<.5?'Red Buff':'Purple Buff'} sambil mencari peluang kill`,lane,{who:who(s,1)})}
+  else if(act===1){gold[s]+=1.4;const dead=rnd()<.35;add(s,'jungle',`${nm(s,1)} mencuri ${rnd()<.5?'Red Buff':'Purple Buff'} milik ${T[e].name}${dead?` dan menumbangkan ${nm(e,1)}`:''}`,lane,{who:who(s,1,4),...(dead?kill(s,1,1):{})})}
+  else if(act===2){gold[s]+=1;pt(s*5+3,.6);add(s,'farm',`${nm(s,3)} fokus last hit minion di Gold lane`,2,{who:who(s,3)})}
+  else if(act===3){const ok=rnd()<.55;add(s,ok?'gank':'farm',`${nm(s,2)} membersihkan wave mid dulu, lalu menyusul Roamer${ok?' dan dapat kill':' membuka map'}`,lane,{who:who(s,2,4),...(ok?kill(s,2,lane===1?2:lane===2?3:0):{})})}
+  else if(act===4){const ok=rnd()<.4;add(s,ok?'gank':'farm',`${nm(s,4)} menjaga ${nm(s,3)}${ok?` dan membalikkan gank ${nm(e,1)}`:' dari ancaman gank'}`,2,{who:[...who(s,3,4),...(ok?who(e,1):[])],...(ok?kill(s,3,1):{})})}
+  else if(act===5){const p=rnd()<.6?0:rnd()<.5?2:3,l=p===0?0:p===2?1:2;add(s,'gank',`BY ONE! ${nm(s,p)} mengalahkan ${nm(e,p)}`,l,{duel:true,who:[s*5+p,e*5+p],...kill(s,p,p)})}
+  else if(act===6){pt(s*5,1);gold[s]+=.8;if(min>=5&&towers[e]>3&&rnd()<(t===6?.6:.35))breakTurret(s);else add(s,'farm',`${nm(s,0)} push sendirian, mendorong wave sampai turret`,0,{who:who(s,0)})}
+  else if(act===7){const amb=t===3&&rnd()<.7,d=lane===0?0:lane===1?2:3;add(s,'gank',`${amb?'AMBUSH! ':''}${nm(s,1)} dan ${nm(s,4)} menculik ${nm(e,d)}`,lane,{ambush:amb,who:[...who(s,1,4),e*5+d],...kill(s,1,d)})}
+  else{const epic=canEpic&&!comeback&&late&&kills[e]-kills[s]>=8;if(epic){comeback=true;gold[s]+=8}
+   const x=rnd(),k=epic?4:x<.03?5:x<.1?4:x<.25?3:x<.55?2:1,p=[1,3,2,0][Math.floor(rnd()*4)],streak=['','','DOUBLE KILL','TRIPLE KILL','MANIAC','SAVAGE'][k];
+   kills[s]+=k;kills[e]+=Math.floor(rnd()*2);gold[s]+=1.5;pt(s*5+p,k*2);const join=late?[0,1,2,3,4]:[0,1,2,4];
+   add(s,'fight',`${epic?'EPIC COMEBACK! ':''}${streak?streak+'! ':''}${nm(s,p)} mengamuk di war ${lanes[lane]} lane${late?'':', Gold masih farming'}`,lane,{streak:epic?'EPIC COMEBACK':streak,who:[...who(s,...join),...who(e,...join)],victim:e*5+p})}
   if(slots.includes(min)){const x=duel(min);if(towers[1-x]>3)breakTurret(x)}
   min++;
  }
