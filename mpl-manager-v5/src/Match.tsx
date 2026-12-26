@@ -16,6 +16,7 @@ const CAMPS:[number,number,string,number][]=[[80,175,'Purple Buff',0x9866ff],[78
 const campPos=(i:number,side:number)=>side?[360-CAMPS[i][0],360-CAMPS[i][1]]:[CAMPS[i][0],CAMPS[i][1]];
 class Field extends Phaser.Scene{
  dots:Phaser.GameObjects.Container[]=[];heroes:string[]=[];towers:Phaser.GameObjects.Container[][]=[[],[]];ready?:()=>void;mapId=0;tac=[1,1];jungleCamps:Phaser.GameObjects.Container[]=[];
+ minions:Phaser.GameObjects.Arc[]=[];
  beasts:Record<string,Phaser.GameObjects.Container>={};
  get theme(){return THEMES[this.mapId]??THEMES[0]}
  spd=1;over=false;
@@ -38,7 +39,7 @@ class Field extends Phaser.Scene{
   [BLUE,RED].forEach(([x,y],s)=>{g.fillStyle(T.edge).fillCircle(x,y,40).fillStyle(COL[s],.45).fillCircle(x,y,34).lineStyle(3,0xffffff,.7).strokeCircle(x,y,26);this.add.star(x,y,6,8,18,COL[s]).setStrokeStyle(2,0xffffff)});
   [0,1].forEach(s=>{for(let i=0;i<9;i++){const l=LANES[i%3],t=.14+Math.floor(i/3)*.11,[x,y]=this.pt(l,s?1-t:t);
     this.towers[s].push(this.add.container(x,y,[this.add.ellipse(0,5,18,8,0x000000,.4),this.add.rectangle(0,0,10,13,0xd8d8e4).setStrokeStyle(2,0x33334a),this.add.triangle(0,-10,0,9,7,0,14,9,COL[s]),this.add.circle(0,0,2.5,COL[s])]))}
-   LANES.forEach(l=>{for(let k=0;k<3;k++){const m=this.add.circle(0,0,3,COL[s]).setStrokeStyle(1,0x000000),o={t:0};this.tweens.add({targets:o,t:.5,duration:6000,delay:k*350,repeat:-1,onUpdate:()=>{const [x,y]=this.pt(l,s?1-o.t:o.t);m.setPosition(x,y)}})}});
+   LANES.forEach(l=>{for(let k=0;k<3;k++){const m=this.add.circle(0,0,3,COL[s]).setStrokeStyle(1,0x000000),o={t:0};this.tweens.add({targets:o,t:.5,duration:6000,delay:k*350,repeat:-1,onUpdate:()=>{const [x,y]=this.pt(l,s?1-o.t:o.t);m.setPosition(x,y)}});this.minions.push(m.setData('side',s).setData('hp',3))}});
    for(let i=0;i<5;i++){const [x,y]=this.pt(LANES[[0,1,1,2,1][i]],s?.75:.25);this.dots.push(this.add.container(x+(i===4?14:0),y+(i===1?14:0),[this.add.circle(0,0,9,COL[s]).setStrokeStyle(2,0xffffff),this.add.text(0,0,(this.heroes[s*5+i]??'').slice(0,2),{fontSize:'8px',color:'#fff',fontStyle:'bold',resolution:3}).setOrigin(.5),this.label(0,s?-14:14,this.heroes[s*5+i]??'')]).setDepth(3))}});
   [[66,150],[150,66],[210,294],[294,210],[140,185],[220,175]].forEach(([x,y])=>{for(let k=0;k<9;k++)g.fillStyle(0x6fbf4a).fillTriangle(x-16+k*4-4,y+6,x-16+k*4,y-7-(k%2)*3,x-16+k*4+4,y+6)});
   this.dots.forEach(d=>d.add([this.add.rectangle(0,11,18,3,0x000000,.7),this.add.rectangle(-9,11,18,3,0x55e06a).setOrigin(0,.5).setName('hp')]));
@@ -51,16 +52,22 @@ class Field extends Phaser.Scene{
   let x=home[0]+Phaser.Math.Between(-26,26),y=home[1]+Phaser.Math.Between(-26,26);
   if(foe){if(time>(d.getData('cd')??0)){d.setData('cd',time+Phaser.Math.Between(350,900)/this.spd);this.shot(d,foe,side,h)}
    const a=Math.atan2(d.y-foe.y,d.x-foe.x)+(Math.random()-.5)*1.4,r=h===0||h===4?18:38;x=foe.x+Math.cos(a)*r;y=foe.y+Math.sin(a)*r}
-  else if(h===1){const k=Phaser.Math.Between(0,CAMPS.length-1);[x,y]=campPos(k,side)}
+  else{const m=this.minions.find(q=>q.visible&&q.getData('side')!==side&&Phaser.Math.Distance.Between(d.x,d.y,q.x,q.y)<45);
+   if(m&&time>(d.getData('cd')??0)){d.setData('cd',time+600/this.spd);this.hitMinion(d,m,side)}}
+  // Roamer keliling map, Jungler pindah-pindah camp.
+  if(!foe&&h===4){[x,y]=this.pt(LANES[Phaser.Math.Between(0,2)],side?.65:.35)}
+  if(!foe&&h===1){const k=Phaser.Math.Between(0,CAMPS.length-1);[x,y]=campPos(k,side)}
   x=Phaser.Math.Clamp(x,12,348);y=Phaser.Math.Clamp(y,12,348);
   this.tweens.add({targets:d,x,y,duration:Math.max(250,Phaser.Math.Distance.Between(d.x,d.y,x,y)*(foe?14:28))/this.spd,ease:'Sine.easeInOut',onComplete:()=>d.setData('home',home)})})}
+ hitMinion(d:Phaser.GameObjects.Container,m:Phaser.GameObjects.Arc,side:number){const s=this.add.circle(d.x,d.y,2.5,COL[side]).setDepth(8);
+  this.tweens.add({targets:s,x:m.x,y:m.y,duration:200/this.spd,onComplete:()=>{s.destroy();const hp=m.getData('hp')-1;m.setData('hp',hp).setScale(.5+hp/6);if(hp<=0){m.setVisible(false);this.time.delayedCall(3000/this.spd,()=>m.setData('hp',3).setScale(1).setVisible(true))}}})}
  // Serangan: tebasan untuk hero jarak dekat, proyektil untuk yang lain.
  shot(from:Phaser.GameObjects.Container,to:Phaser.GameObjects.Container,side:number,h:number){const melee=h===0||h===1;
   const s=melee?this.add.arc(to.x,to.y,13,0,140,false).setStrokeStyle(3,0xffffff).setAngle(Phaser.Math.Between(0,360)):this.add.circle(from.x,from.y,h===2?4.5:2.8,COL[side]).setStrokeStyle(1,0xffffff);s.setDepth(8);
   this.tweens.add({targets:s,...(melee?{angle:s.angle+160,alpha:0}:{x:to.x,y:to.y}),duration:240/this.spd,onComplete:()=>{s.destroy();const hp=to.getByName('hp') as Phaser.GameObjects.Rectangle;hp.scaleX=Math.max(.12,hp.scaleX-.09);
    const t=this.label(to.x+Phaser.Math.Between(-7,7),to.y-10,String(Phaser.Math.Between(80,620))).setFontSize(7).setColor('#ffe27a').setDepth(11);this.tweens.add({targets:t,y:t.y-14,alpha:0,duration:500/this.spd,onComplete:()=>t.destroy()})}})}
  // Korban tumbang lalu respawn di base.
- down(side:number){if(this.over)return;const d=this.dots[side*5+Phaser.Math.Between(0,4)];this.time.delayedCall(900/this.spd,()=>{const t=this.label(d.x,d.y,'💀').setFontSize(14).setDepth(12);this.tweens.add({targets:t,y:t.y-20,alpha:0,duration:900/this.spd,onComplete:()=>t.destroy()});
+ down(side:number,v?:number){if(this.over)return;const d=this.dots[v??side*5+Phaser.Math.Between(0,4)];this.time.delayedCall(900/this.spd,()=>{const t=this.label(d.x,d.y,'💀').setFontSize(14).setDepth(12);this.tweens.add({targets:t,y:t.y-20,alpha:0,duration:900/this.spd,onComplete:()=>t.destroy()});
   const [bx,by]=side?RED:BLUE;this.tweens.killTweensOf(d);d.setPosition(bx,by).setAlpha(.35).setData('home',[bx,by]);(d.getByName('hp') as Phaser.GameObjects.Rectangle).scaleX=1;this.time.delayedCall(1200/this.spd,()=>d.setAlpha(1))})}
  label(x:number,y:number,t:string){return this.add.text(x,y,t,{fontSize:'9px',color:'#fff',stroke:'#000',strokeThickness:3,resolution:3}).setOrigin(.5)}
  pt(l:number[][],t:number){const k=t<.5?0:1,u=t*2-k;return [0,1].map(j=>l[k][j]+(l[k+1][j]-l[k][j])*u)}
@@ -101,10 +108,10 @@ class Field extends Phaser.Scene{
  show(e:Ev,speed:number){
   this.over=false;this.tweens.resumeAll();this.spd=speed;this.dots.forEach(d=>{this.tweens.killTweensOf(d);d.setData('home',null).setAlpha(1)});
   // Kamera sinematik: zoom ke lokasi aksi.
-  const hot=['fight','gank','turtle','lord','lordDefense'].includes(e.type),focus=e.type==='turtle'||e.type==='lord'||e.type==='lordDefense'?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.side?.35:.65),cam=this.cameras.main;
-  cam.pan(hot?Phaser.Math.Clamp(focus[0],105,255):180,hot?Phaser.Math.Clamp(focus[1],105,255):180,500/speed,'Sine.easeInOut',true);cam.zoomTo(hot?2.8:2,500/speed,'Sine.easeInOut',true);
+  const hot=['fight','gank','turtle','lord','lordDefense'].includes(e.type),focus=e.duel?this.pt(LANES[e.lane],.5):e.type==='turtle'||e.type==='lord'||e.type==='lordDefense'?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.side?.35:.65),cam=this.cameras.main;
+  cam.pan(hot?Phaser.Math.Clamp(focus[0],e.duel?50:105,e.duel?310:255):180,hot?Phaser.Math.Clamp(focus[1],e.duel?50:105,e.duel?310:255):180,500/speed,'Sine.easeInOut',true);cam.zoomTo(e.duel?4.2:hot?2.8:2,500/speed,'Sine.easeInOut',true);
   if(e.streak)cam.shake(400/speed,.008);
-  if(e.type==='fight'||e.type==='gank')this.down(1-e.side);
+  if(e.victim!==undefined)this.down(1-e.side,e.victim);
   // Objektif yang sudah dikalahkan atau selesai push hilang dari map.
   if(!['lord','lordPush','lordDefense'].includes(e.type))this.beasts.lord?.setVisible(false);
   this.beasts.turtle?.setVisible(e.type==='turtle'||e.min<=10);if(e.type==='turtle')this.time.delayedCall(1500/speed,()=>this.beasts.turtle.setVisible(false));
@@ -112,6 +119,10 @@ class Field extends Phaser.Scene{
   this.dots.forEach((d,i)=>{const h=i%5,side=i<5?0:1;let p=this.pt(LANES[[0,1,1,2,1][h]],side?.6:.4);
    if(e.type==='jungle'){if(side===e.side&&h===1){const k=Math.max(0,CAMPS.findIndex(c=>e.text.includes(c[2]))),[cx,cy]=campPos(k,side),camp=this.jungleCamps[side*CAMPS.length+k];p=[cx,cy+12];this.tweens.add({targets:camp,x:cx+3,duration:60/speed,delay:500/speed,yoyo:true,repeat:5,onComplete:()=>{camp.setAlpha(.2);this.time.delayedCall(3000/speed,()=>camp.setAlpha(1))}})}else if(side===e.side){p=[p[0]+(h-2)*5,p[1]+12]}}
    else if(e.type==='fight'?[[1,2,4],[1,3,4],[0,1,2,4],[1,2,4]][this.tac[side]].includes(h):all||h===1||h===4){const c=obj?this.theme[e.type as 'lord']:e.type==='base'?(e.side?[58,302]:[302,58]):front,a=(side?-.8:2.35)+(h-2)*.55,r=obj?44:30;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
+   if(e.who){const L=[0,1,1,2,2];
+    if(!e.who.includes(i)){p=h===1?campPos(side?3:0,side):this.pt(LANES[h===4&&e.min>=12?1:L[h]],side?.66:.34)}
+    else if(e.type!=='jungle'){const c=obj?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.duel?.5:e.side?.35:.65),a=(side?-.8:2.35)+(h-2)*.45,r=e.duel?13:28;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
+    else{const k=Math.max(0,CAMPS.findIndex(c=>e.text.includes(c[2]))),[cx,cy]=campPos(k,e.text.includes('mencuri')?1-e.side:e.side);p=[cx+(h===4?14:0),cy+12]}}
    d.setAlpha(1);
    if(e.ambush&&side===e.side&&(h===1||h===4)){const bush=[[[66,150],[150,66]],[[140,185],[220,175]],[[210,294],[294,210]]][e.lane][side];d.setAlpha(.35);
     this.tweens.add({targets:d,x:bush[0]+(h===1?-6:6),y:bush[1],duration:300/speed,onComplete:()=>this.tweens.add({targets:d,x:p[0],y:p[1],delay:450/speed,duration:150/speed,onStart:()=>d.setAlpha(1)})});return}
