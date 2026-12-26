@@ -75,7 +75,9 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
  // Comeback: tim yang tertinggal (turret, lalu kill) masih bisa memenangkan war terakhir.
  // Manajer manusia (side 0) 60%, bot 20%.
  const behind=towers[0]!==towers[1]?(towers[0]<towers[1]?0:1):kills[0]!==kills[1]?(kills[0]<kills[1]?0:1):-1;
- const turned=behind>=0&&rnd()<((a as any).human&&behind===0?.6:.2);
+ // Bot tidak bisa comeback kalau lawannya sudah unggul 2 turret atau lebih.
+ const mine=(a as any).human&&behind===0;
+ const turned=behind>=0&&(mine||Math.abs(towers[0]-towers[1])<2)&&rnd()<(mine?.6:.2);
  const w=behind<0?duel(siegeStart):turned?behind:1-behind,e=1-w;let l=Math.floor(rnd()*3);min=siegeStart;
  kills[w]+=3;kills[e]+=Math.floor(rnd()*2);gold[w]+=2;
  const star=lineup(w)[Math.floor(rnd()*5)];score[star.name]=(score[star.name]||0)+3;
