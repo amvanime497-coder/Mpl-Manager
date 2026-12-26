@@ -59,9 +59,23 @@ class Field extends Phaser.Scene{
    for(let i=0;i<5;i++){const [x,y]=this.pt(LANES[[0,1,1,2,1][i]],s?.75:.25);this.dots.push(this.add.container(x+(i===4?14:0),y+(i===1?14:0),[this.add.circle(0,0,9,COL[s]).setStrokeStyle(2,0xffffff),this.add.image(0,-8,this.tex(this.heroes[s*5+i]??'')).setDisplaySize(24,30),this.label(0,s?-14:14,this.heroes[s*5+i]??'')]).setDepth(3))}});
   (this.mapId===2?BUSH:BUSH.slice(0,6)).forEach(([x,y])=>{for(let k=0;k<9;k++)g.fillStyle(0x6fbf4a).fillTriangle(x-16+k*4-4,y+6,x-16+k*4,y-7-(k%2)*3,x-16+k*4+4,y+6)});
   this.dots.forEach(d=>d.add([this.add.rectangle(0,11,18,3,0x000000,.7),this.add.rectangle(-9,11,18,3,0x55e06a).setOrigin(0,.5).setName('hp')]));
+  // HP hijau = tim sendiri, merah = lawan.
+  this.dots.forEach((d,i)=>(d.getByName('hp') as Phaser.GameObjects.Rectangle).setFillStyle((i<5?0:1)===this.own?0x55e06a:0xff4d5e));
   g.setVisible(false);this.add.image(180,180,'map').setDisplaySize(360,360).setDepth(-1);
   this.ready?.()}
  // AI: hero yang sedang tidak menjalankan perintah tetap bergerak, menyerang, atau farming.
+ own=0;
+ // Recall: HP sekarat, menjauh dari musuh, channel 3 detik, pulang dengan HP penuh.
+ stopRecall(d:Phaser.GameObjects.Container){(d.getData('ring') as Phaser.GameObjects.Arc|null)?.destroy();d.setData('ring',null).setData('ch',0)}
+ recall(d:Phaser.GameObjects.Container,i:number,time:number){const side=i<5?0:1,[bx,by]=side?RED:BLUE,hp=d.getByName('hp') as Phaser.GameObjects.Rectangle;
+  const done=()=>{this.stopRecall(d);hp.scaleX=1;d.setData('back',false).setData('home',null)};
+  if(Math.hypot(d.x-bx,d.y-by)<30){done();return}
+  const near=this.dots.find((o,k)=>(k<5?0:1)!==side&&!o.getData('dead')&&Math.hypot(o.x-d.x,o.y-d.y)<60);
+  if(near){this.stopRecall(d);const r=Math.hypot(bx-d.x,by-d.y),s=Math.min(45,r);
+   this.tweens.add({targets:d,x:d.x+(bx-d.x)/r*s,y:d.y+(by-d.y)/r*s,duration:600/this.spd});return}
+  if(!d.getData('ch')){const ring=this.add.circle(0,0,14).setStrokeStyle(3,0x45c4ff);d.add(ring);d.setData('ring',ring).setData('ch',time);
+   this.tweens.add({targets:ring,scale:.4,duration:3000/this.spd})}
+  else if(time-d.getData('ch')>=3000/this.spd){d.setPosition(bx,by);done()}}
  tex(n:string){if(!this.textures.exists(n))this.textures.addCanvas(n,paint(n));return n}
  clock=0;fx?:Phaser.GameObjects.Graphics;
  mapFx(t:number){const g=this.fx??=this.add.graphics().setDepth(1),m=this.clock/60,on=(d:number)=>m>=3&&this.clock%180<d;g.clear();
@@ -72,7 +86,9 @@ class Field extends Phaser.Scene{
  update(time:number){if(this.over)return;this.mapFx(time);this.dots.forEach((d,i)=>{if(d.getData('dead'))return;
   if(this.tweens.isTweening(d)){d.setData('home',null);return}
   const side=i<5?0:1,h=i%5,home:number[]=d.getData('home')??[d.x,d.y];d.setData('home',home);
-  const hp=d.getByName('hp') as Phaser.GameObjects.Rectangle;hp.scaleX=Math.min(1,hp.scaleX+.002*this.spd);
+  const hp=d.getByName('hp') as Phaser.GameObjects.Rectangle;hp.scaleX=Math.min(1,hp.scaleX+.0002*this.spd);
+  if(hp.scaleX<.4)d.setData('back',true);
+  if(d.getData('back')){this.recall(d,i,time);return}
   let foe:Phaser.GameObjects.Container|undefined,best=70;this.dots.forEach((o,k)=>{const r=Phaser.Math.Distance.Between(d.x,d.y,o.x,o.y);if((k<5?0:1)!==side&&o.alpha>.5&&r<best&&(this.clock>=600||r<30||(h===0||h===3?k%5===h:h!==1&&k%5!==0&&k%5!==3))){best=r;foe=o}});
   let x=home[0]+Phaser.Math.Between(-26,26),y=home[1]+Phaser.Math.Between(-26,26);
   const mates=this.dots.filter((o,k)=>k!==i&&(k<5?0:1)===side&&!o.getData('dead')).sort((a,b)=>Math.hypot(a.x-d.x,a.y-d.y)-Math.hypot(b.x-d.x,b.y-d.y)),mate=mates[0],tank=this.cls(i)===4;
@@ -138,7 +154,7 @@ class Field extends Phaser.Scene{
    const t=this.label(to.x+Phaser.Math.Between(-7,7),to.y-10,String(Phaser.Math.Between(80,620))).setFontSize(7).setColor('#ffe27a').setDepth(11);this.tweens.add({targets:t,y:t.y-14,alpha:0,duration:500/this.spd,onComplete:()=>t.destroy()})}})}
  // Korban tumbang lalu respawn di base.
  down(side:number,v?:number){if(this.over)return;const d=this.dots[v??side*5+Phaser.Math.Between(0,4)];this.time.delayedCall(900/this.spd,()=>{const t=this.label(d.x,d.y,'💀').setFontSize(14).setDepth(12);this.tweens.add({targets:t,y:t.y-20,alpha:0,duration:900/this.spd,onComplete:()=>t.destroy()});
-  const [bx,by]=side?RED:BLUE;this.tweens.killTweensOf(d);d.setPosition(bx,by).setAlpha(.35).setData('home',[bx,by]);(d.getByName('hp') as Phaser.GameObjects.Rectangle).scaleX=1;this.time.delayedCall(1200/this.spd,()=>d.setAlpha(1))})}
+  const [bx,by]=side?RED:BLUE;this.tweens.killTweensOf(d);d.setPosition(bx,by).setAlpha(.35).setData('home',[bx,by]);(d.getByName('hp') as Phaser.GameObjects.Rectangle).scaleX=1;this.stopRecall(d);d.setData('back',false);this.time.delayedCall(1200/this.spd,()=>d.setAlpha(1))})}
  label(x:number,y:number,t:string){return this.add.text(x,y,t,{fontSize:'9px',color:'#fff',stroke:'#000',strokeThickness:3,resolution:3}).setOrigin(.5)}
  pt(l:number[][],t:number){const len=l.slice(1).map((p,i)=>Math.hypot(p[0]-l[i][0],p[1]-l[i][1]));let d=Math.max(0,Math.min(1,t))*len.reduce((a,b)=>a+b,0),k=0;
   while(k<len.length-1&&d>len[k])d-=len[k++];return [0,1].map(j=>l[k][j]+(l[k+1][j]-l[k][j])*(d/len[k]))}
@@ -177,7 +193,7 @@ class Field extends Phaser.Scene{
  // Samakan map dengan data game, termasuk setelah lewati atau replay.
  sync(past:Ev[]){this.towers.flat().forEach(t=>t.setAlpha(1).setScale(1));past.forEach(e=>{if(e.type==='turret'||e.type==='lordPush')this.towers[1-e.side][e.lane+(2-(e.pushIndex??0))*3]?.setAlpha(.12).setScale(.7)})}
  show(e:Ev,speed:number){
-  this.over=false;this.tweens.resumeAll();this.spd=speed;this.dots.forEach(d=>{this.tweens.killTweensOf(d);d.setData('home',null).setAlpha(1)});
+  this.over=false;this.tweens.resumeAll();this.spd=speed;this.dots.forEach(d=>{this.tweens.killTweensOf(d);this.stopRecall(d);d.setData('home',null).setAlpha(1)});
   // Kamera sinematik: zoom ke lokasi aksi.
   const hot=['turret','fight','gank','turtle','lord','lordDefense'].includes(e.type),focus=e.duel?this.pt(LANES[e.lane],.5):e.type==='turtle'||e.type==='lord'||e.type==='lordDefense'?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.side?.35:.65),cam=this.cameras.main;
   cam.pan(hot?Phaser.Math.Clamp(focus[0],e.duel?50:105,e.duel?310:255):180,hot?Phaser.Math.Clamp(focus[1],e.duel?50:105,e.duel?310:255):180,500/speed,'Sine.easeInOut',true);cam.zoomTo(e.duel?4.2:hot?2.8:2,500/speed,'Sine.easeInOut',true);
