@@ -4,6 +4,7 @@ export const TACTICS=['1-3-1: tekan lane samping','1-2-2: standar','4-1: split p
 export type Ev={min:number;side:number;type:'farm'|'jungle'|'gank'|'fight'|'turtle'|'lord'|'lordPush'|'lordDefense'|'turret'|'base';text:string;lane:number;kills:number[];towers:number[];game?:number;pushIndex?:number;streak?:string;ambush?:boolean;who?:number[];duel?:boolean;victim?:number;also?:{text:string;lane:number;who:number};st?:{gold:number[];lv:number[];dead:number[];buff:number[];form:number[]}};
 export type Result={need?:number;maps?:number[];winner:number;events:Ev[];mvp:string;gameScores?:number[][];pts?:Record<string,number>};
 export const autoPick=(taken:number[],role:number)=>{const choices=HEROES.map((h,i)=>({h,i})).filter(x=>x.h.role===role&&!taken.includes(x.i));return (choices.sort((a,b)=>b.h.power-a.h.power)[0]??{i:0}).i};
+import {teamEdge,laneEdge,PLAN} from './lanes';
 export const counters=(a:Hero,b:Hero)=>(a.cls+1)%5===b.cls;
 export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math.random,changes:{min:number;t:number}[]=[]):Result{
  if(!picks.length){const taken:number[]=[];picks=[[],[]];for(let role=0;role<5;role++)for(let side=0;side<2;side++){const h=autoPick(taken,role);taken.push(h);picks[side].push(h)}}
@@ -15,7 +16,7 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
  // Comeback hanya mungkin di sebagian kecil game.
  const canEpic=false; // comeback hanya lewat undian saat turret sisa 4
  const teamRating=(side:number)=>{const ps=lineup(side),avg=ps.reduce((v,p)=>v+ovr(p),0)/5;const roles=ps.filter(p=>['EXP','Jungler','Mid','Gold','Roamer'].includes(p.role)).length;return avg+(roles===5?1.3:-1.5)+(COACHES[T[side].coach??0]?.boost??0)+(T[side].bonus??0)};
- const strength=(side:number,min:number)=>{let v=teamRating(side);lineup(side).forEach((p,i)=>{const h=HEROES[picks[side][i]??autoPick([],i)];v+=(h.power-80)*.075+((p.cond??90)-90)*.035+((p.morale??70)-70)*.025;if(picks[1-side]?.some(j=>counters(h,HEROES[j])))v+=.35});const t=tc(side,min);if(canEpic&&min>=14&&kills[1-side]-kills[side]>=8)v+=1.5;if(t===0)v+=min>=8?.8:0;if(t===2)v+=min<12?-.5:1.2;if(t===3)v+=min<14?1.2:-.6;const pl:number[]=(T[side] as any).plan??[];v+=(pl[0]??0)*.6+(pl[4]??0)*.6;if(min<=10)v+=(pl[1]??0)*1.2;if(lordCount>0)v+=(pl[2]??0)*1.2;if(kills[1-side]>kills[side])v+=(pl[3]??0)*1.2;v+=Math.max(0,towers[1-side]-towers[side])*1.3;return v+gold[side]*.012+(power(side)-power(1-side))*.6};
+ const strength=(side:number,min:number)=>{let v=teamRating(side)+teamEdge(T,picks,side,min);lineup(side).forEach((p,i)=>{const h=HEROES[picks[side][i]??autoPick([],i)];v+=(h.power-80)*.075+((p.cond??90)-90)*.035+((p.morale??70)-70)*.025;if(picks[1-side]?.some(j=>counters(h,HEROES[j])))v+=.35});const t=tc(side,min);if(canEpic&&min>=14&&kills[1-side]-kills[side]>=8)v+=1.5;if(t===0)v+=min>=8?.8:0;if(t===2)v+=min<12?-.5:1.2;if(t===3)v+=min<14?1.2:-.6;const pl:number[]=(T[side] as any).plan??[];v+=(pl[0]??0)*.6+(pl[4]??0)*.6;if(min<=10)v+=(pl[1]??0)*1.2;if(lordCount>0)v+=(pl[2]??0)*1.2;if(kills[1-side]>kills[side])v+=(pl[3]??0)*1.2;v+=Math.max(0,towers[1-side]-towers[side])*1.3;return v+gold[side]*.012+(power(side)-power(1-side))*.6};
  const duel=(min:number,bonus=[0,0])=>{const d=(strength(0,min)+bonus[0])-(strength(1,min)+bonus[1]);const chance=Math.max(.12,Math.min(.88,1/(1+Math.exp(-d/13))));return rnd()<chance?0:1};
  // Perintah dari ruang ganti untuk tim kita (side 0).
  const orders:string[]=(a as any).orders??[],has=(x:string)=>orders.includes(x),said=new Set<string>();
@@ -58,6 +59,10 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
   // [farm jungle, curi buff, gold farm, mid rotasi, roam jaga gold, duel 1v1, solo push, gank, war]
   const w=[3,1,late?0:2,2,1.5,1.2,1,1.5,late?2.5:.6];
   if(t===0){w[6]+=1;w[7]+=1}if(t===2)w[6]+=3;if(t===3)w[7]+=3;if(t===4){w[1]+=4;w[7]+=1}if(t===5){w[4]+=3;w[2]*=1.6}if(t===6)w[6]+=3;if(t===7)w[8]+=1.5;
+  // Unggul lane: gold tambahan. Instruksi memengaruhi keputusan menit ini.
+  [0,2,3].forEach(l=>{if(laneEdge(T,picks,l,min)*(s?-1:1)>3){G[s*5+l]+=25;gold[s]+=.04}});
+  if(T[s].name===PLAN.team){if(PLAN.style===0){w[7]+=2;w[8]+=1}if(PLAN.style===2){w[0]+=2;w[2]+=2;w[8]*=.6}if(PLAN.gold===2)w[6]+=2}
+  if(gold[e]-gold[s]>6){w[8]*=.5;w[0]+=1}
   let r=rnd()*w.reduce((a,b)=>a+b,0),act=w.findIndex(v=>(r-=v)<0);if(min<3)act=[0,2,3,0][Math.floor(rnd()*4)];
   const need=[[1],[1],[3],[2,4],[3,4],[],[0],[1,4],[]][act];if(need.some(x=>dead(s*5+x)))act=-1;
   const turtle=min>=2&&min<=10&&min%(t===7?3:4)===2,lordTime=late&&min%(t===7?3:4)===0;
