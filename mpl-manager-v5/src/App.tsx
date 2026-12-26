@@ -51,6 +51,7 @@ export default function App(){
  const Row=(p:{l:React.ReactNode;r?:React.ReactNode;on?:()=>void;sel?:boolean;off?:boolean})=>p.on?<button disabled={p.off} className={'row '+(p.sel?'sel':'')} onClick={p.on}><span>{p.l}</span><span>{p.r}</span></button>:<div className={'row '+(p.sel?'sel':'')}><span>{p.l}</span><span>{p.r}</span></div>;
  let body:React.ReactNode;const W=c?weeks(c.teams.length):0;
  const fx=c?fixtures(c.week,c.games,c.teams.length):[],mine=c?fx.find(f=>f.includes(c.me)):undefined,opp=c&&mine?mine.find(x=>x!==c.me)!:-1;
+ ACTIVE_MAP.id=mapId;
  SERIES.need=c&&!scrim&&c.week>=W?needFor(stages(c.teams.length)[c.week-W]):2;
  function playWeek(user?:Result,base?:Career,pre?:Result[]){const x=base??c!;const games=[...x.games],news=[...x.news];let {money,fans}=x;let ligaLog:any[]=(x as any).ligaLog??[];let rep=x.rep;let pendingSocial=!!x.pendingSocial,apologyDue=!!x.apologyDue;let won:boolean|null=null;let stats:Stats=x.stats??{};const rs:Result[]=[];
   fx.forEach((f,fi)=>{const isMine=f===mine;const [a,b]=isMine?[x.me,opp]:f;const r=isMine?user!:pre?.[fi]??simulateBO3(x.teams[a],x.teams[b]);
