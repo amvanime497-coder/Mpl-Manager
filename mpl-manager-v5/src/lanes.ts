@@ -1,7 +1,7 @@
 // Class, lane, matchup, dan instruksi pelatih. Data hero tidak diubah.
 import {HEROES,Hero,ovr,Team,ACTIVE_MAP} from './data';
 export const LANES5=['EXP','Jungle','Mid','Gold','Roam'];
-const SUPPORT=['Estes','Rafael','Angel','Flory','Diggi','Nan','Mathild'];
+const SUPPORT=['Estas','Rafaelle','Anjela','Florin','Digie','Nanna','Matilda'];
 export const klass=(h:Hero)=>SUPPORT.some(s=>h.name.startsWith(s))?'Support':(['Fighter','Assassin','Mage','Marksman','Tank'] as const)[h.cls];
 // Rating cocok 0-100 per lane: [EXP, Jungle, Mid, Gold, Roam].
 const FIT:Record<string,number[]>={Fighter:[85,70,35,65,45],Assassin:[55,90,60,50,30],Mage:[35,30,90,55,55],Marksman:[30,40,45,95,20],Tank:[65,55,30,15,90],Support:[20,10,55,15,95]};
