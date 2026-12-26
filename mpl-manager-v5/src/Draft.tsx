@@ -1,0 +1,66 @@
+import {useEffect,useMemo,useState} from 'react';
+import {HEROES,Team} from './data';
+import {TACTICS} from './engine';
+import {heroPool,USE} from './Analisis';
+import {Avatar,Crest} from './ui';
+const FORMAT={
+ 'MPL':'bF bS bF bS bF bS pF pS pS pF pF pS bS bF bS bF pS pF pF pS',
+ '1-2-2':'bF bS bS bF bF bS bS bF bF bS pF pS pS pF pF pS pS pF pF pS'};
+const SPEECH=['Tenang, kita masih bisa balikkan keadaan.','Jangan lengah, tutup seri ini.','Main lepas, percaya sama draft kita.'];
+const LANE=['EXP','Jungler','Mid','Gold','Roamer'];
+const WIKI_API='https://mobile-legends.fandom.com/api.php';
+function HeroPortrait({name,src}:{name:string;src?:string}){
+ const [failed,setFailed]=useState(false);
+ return <div className="relative w-full aspect-[4/5] overflow-hidden rounded-lg bg-slate-900 border border-slate-700">
+  {src&&!failed?<img src={src} alt={name} loading="lazy" className="w-full h-full object-cover object-top" onError={()=>setFailed(true)}/>:<div className="w-full h-full grid place-items-center"><Avatar name={name} team="Mobile Legends" size={76}/></div>}
+  <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/95 to-transparent"/>
+  <span className="absolute bottom-1 left-1 right-1 text-center text-[11px] font-extrabold leading-tight drop-shadow">{name}</span>
+ </div>
+}
+export default function Draft({team,opp,game,score,onSwap,onStart}:{team:Team;opp:Team;game:number;score:number[];onSwap:(a:number,b:number)=>void;onStart:(picks:number[][],tactic:number,boost:number)=>void}){
+ const [fmt,setFmt]=useState<keyof typeof FORMAT>('MPL'),[first,setFirst]=useState<boolean|null>(null),[acts,setActs]=useState<number[]>([]),[tac,setTac]=useState(1),[time,setTime]=useState(30),[pick,setLane]=useState(-1),[talk,setTalk]=useState(0),[search,setSearch]=useState(''),[portraits,setPortraits]=useState<Record<string,string>>({});
+ useEffect(()=>{
+  let live=true;
+  const load=async()=>{
+   const names=HEROES.map(h=>h.name);
+   const chunks=Array.from({length:Math.ceil(names.length/40)},(_,i)=>names.slice(i*40,(i+1)*40));
+   const results=await Promise.all(chunks.map(async chunk=>{
+    const url=`${WIKI_API}?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=320&titles=${encodeURIComponent(chunk.join('|'))}&origin=*`;
+    try{const r=await fetch(url);if(!r.ok)return {};const j=await r.json();const out:Record<string,string>={};Object.values(j.query?.pages??{}).forEach((page:any)=>{if(page.thumbnail?.source)out[String(page.title).toLowerCase()]=page.thumbnail.source});return out}catch{return {}}
+   }));
+   if(live)setPortraits(Object.assign({},...results));
+  };
+  load();return()=>{live=false};
+ },[]);
+ const seq=FORMAT[fmt].split(' ').map(s=>({ban:s[0]==='b',side:(s[1]==='F')===(first??true)?0:1}));
+ const turn=first===null?undefined:seq[acts.length];
+ const list=(side:number,ban:boolean)=>acts.filter((_,i)=>seq[i].side===side&&seq[i].ban===ban);
+ const valid=(i:number)=>{if(!turn||acts.includes(i))return false;const role=HEROES[i].role;if(turn.ban)return HEROES.filter((h,k)=>h.role===role&&!acts.includes(k)).length>2;return !list(turn.side,false).some(k=>HEROES[k].role===role)};
+ const best=()=>HEROES.map((h,i)=>i).filter(valid).sort((a,b)=>HEROES[b].power-HEROES[a].power);
+ const choose=(i:number)=>{if(i<0){setActs([...acts,-1]);setTime(30);setLane(-1);return}setActs([...acts,i]);setTime(30);setLane(-1)};
+ useEffect(()=>{if(!turn)return;
+  if(turn.side===1){const t=setTimeout(()=>{const b=best();if(!b.length){choose(-1);return}
+   if(!turn.ban){const roles=[0,1,2,3,4].filter(r=>!list(1,false).some(k=>k>=0&&HEROES[k].role===r)),r=roles[Math.floor(Math.random()*roles.length)];
+    const pool=heroPool(opp.players[r].name,r).map((h,k)=>({h,w:USE[k]})).filter(x=>x.h>=0&&valid(x.h));let n=Math.random()*pool.reduce((v,x)=>v+x.w,0);const hit=pool.find(x=>(n-=x.w)<0);choose(hit?hit.h:b.find(i=>HEROES[i].role===r)??b[0]);return}
+   choose(b[Math.floor(Math.random()*Math.min(3,b.length))])},900);return()=>clearTimeout(t)}
+  const t=setTimeout(()=>time>0?setTime(time-1):choose(turn.ban?-1:best()[0]??-1),1000);return()=>clearTimeout(t)
+ },[acts.length,time,first]);
+ const slot=(i:number|undefined,ban:boolean)=><span className={`grid place-items-center rounded-lg text-[10px] font-bold w-9 h-9 border ${ban?'border-rose-500 bg-rose-950':'border-sky-400 bg-slate-900'}`} title={i!==undefined&&i>=0?HEROES[i]?.name:'Kosong'}>{i===undefined||i<0?(ban?'⊘':'?'):HEROES[i].name.slice(0,3).toUpperCase()}</span>;
+ const column=(t:Team,side:number)=><div className="flex-1 min-w-0 rounded-xl bg-slate-900/70 border border-slate-700 p-2">{t.players.slice(0,5).map((p,n)=>{const h=list(side,false).find(k=>k>=0&&HEROES[k].role===n);return <div key={n} className={`flex items-center gap-2 my-1 p-1.5 rounded-lg ${side?'flex-row-reverse text-right bg-rose-950/30':'bg-sky-950/30'}`}><Avatar name={p.name} team={t.name} size={34}/><span className="flex-1 min-w-0 text-[11px] truncate">{p.name}<small className="block text-amber-300">{h===undefined?LANE[n]:HEROES[h].name}</small></span></div>})}</div>;
+ const boost=()=>{const need=score[0]<score[1]?0:score[0]>score[1]?1:2;return talk===need?2:-.5};
+ const header=<div className="flex justify-between items-center gap-2"><Crest name={team.name}/><b className="num text-xl text-center">Game {game}: {score[0]} - {score[1]}</b><Crest name={opp.name}/></div>;
+ const visible=useMemo(()=>HEROES.map((h,i)=>({h,i})).filter(x=>x.h.role===pick&&x.h.name.toLowerCase().includes(search.trim().toLowerCase())).sort((a,b)=>b.h.power-a.h.power),[pick,search]);
+ if(first===null)return <>{header}<h2>Susunan pemain</h2>{team.players.slice(0,5).map((p,n)=><label key={n} className="row"><span>{LANE[n]}</span><select className="bg-slate-900 rounded p-1" value={n} onChange={e=>onSwap(n,+e.target.value)}><option value={n}>{p.name}</option>{team.players.map((q,k)=>k>=5&&q.role===p.role?<option key={k} value={k}>{q.name} (sub)</option>:null)}</select></label>)}
+  <h2>Format draft</h2><div className="flex gap-2">{(Object.keys(FORMAT) as (keyof typeof FORMAT)[]).map(f=><button key={f} className={`row justify-center! ${fmt===f?'sel':''}`} onClick={()=>setFmt(f)}>{f}</button>)}</div><button className="btn mt-3" onClick={()=>setFirst(true)}>Ambil first pick</button><button className="btn mt-2" onClick={()=>setFirst(false)}>Ambil second pick</button></>;
+ return <>{header}
+  <div className="flex justify-between my-2 gap-1">{[0,1].map(s=><div key={s} className={`flex gap-1 ${s?'flex-row-reverse':''}`}>{[0,1,2,3,4].map(n=><span key={n}>{slot(list(s,true)[n],true)}</span>)}</div>)}</div>
+  <div className={`text-center rounded-xl py-2 border ${turn?.ban?'bg-rose-950 border-rose-700':'bg-sky-950 border-sky-700'}`} aria-live="polite"><b className="num text-xl">{turn?`${turn.ban?'BAN HERO':'PICK HERO'} · ${turn.side?opp.name:team.name}`:'DRAFT SELESAI'}</b>{turn&&<div className="num text-3xl">00:{String(time).padStart(2,'0')}</div>}</div>
+  <div className="flex gap-2 my-2">{column(team,0)}{column(opp,1)}</div>
+  {turn?<><p className="text-center my-2 font-bold">{turn.side?'Lawan sedang memilih...':`Giliran kamu: pilih lane, lalu hero untuk di-${turn.ban?'ban':'pick'}`}</p>
+  <div className="grid grid-cols-5 gap-1">{LANE.map((l,r)=><button key={l} disabled={turn.side===1||(!turn.ban&&list(0,false).some(k=>k>=0&&HEROES[k].role===r))} className={`row justify-center! text-[11px] px-1 ${pick===r?'sel':''}`} onClick={()=>{setLane(r);setSearch('')}}>{l}</button>)}</div>
+  {turn.side===0&&pick>=0&&<><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari nama hero..." className="w-full my-2 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm outline-none focus:border-sky-400"/>
+  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{visible.map(({h,i})=><button key={h.name} disabled={!valid(i)} onClick={()=>choose(i)} className={`min-w-0 rounded-xl border p-1.5 text-center transition ${valid(i)?'border-slate-600 bg-slate-900 hover:border-sky-400':'border-slate-800 bg-slate-950 opacity-35'}`}><HeroPortrait name={h.name} src={portraits[h.name.toLowerCase()]}/><div className="flex justify-between items-center mt-1 px-1"><small className="text-slate-400">{LANE[h.role]}</small><small className="text-amber-300">{h.power}</small></div></button>)}</div>
+  {!visible.length&&<p className="text-center text-sm text-slate-400 py-4">Hero tidak ditemukan di lane ini.</p>}</>}
+  </>:<><h2>Motivasi tim</h2>{SPEECH.map((m,i)=><button key={i} className={`row ${talk===i?'sel':''}`} onClick={()=>setTalk(i)}>{m}</button>)}<h2>Taktik map</h2>{TACTICS.map((t,i)=><button key={t} className={`row ${tac===i?'sel':''}`} onClick={()=>setTac(i)}>{t}</button>)}<button className="btn mt-3" onClick={()=>onStart([0,1].map(s=>LANE.map((_,r)=>list(s,false).find(k=>k>=0&&HEROES[k].role===r)??0)),tac,boost())}>Mulai game {game}</button></>}
+ </>;
+}
