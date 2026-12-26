@@ -42,7 +42,7 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
  const power=(s:number)=>[0,1,2,3,4].reduce((v,r)=>{const i=s*5+r;return v+(dead(i)?-2.5:G[i]/2600+level(i)*.12+(buff[i]>min?.8:0))},0);
  const add=(side:number,type:Ev['type'],text:string,lane:number,extra:Partial<Ev>={})=>{const k=side===0?orders.find(o=>NOTE[o]?.[0]===type&&!said.has(o)):undefined;if(k){said.add(k);text=`Sesuai instruksi (${NOTE[k][1]}): ${text}`}if(kills[0]+kills[1]>0&&!events.some(v=>v.kills[0]+v.kills[1]>0)){extra={...extra,streak:'FIRST BLOOD'};text=`FIRST BLOOD untuk ${T[side].name}! ${text}`}if(extra.who)extra={...extra,who:extra.who.filter(i=>!dead(i))};
   if(extra.victim!==undefined){const v=extra.victim,killer=extra.who?.find(i=>Math.floor(i/5)===side)??side*5+1;G[killer]+=300;XP[killer]+=.4;back[v]=min+(min>=12?2:1);buff[v]=0}
-  if(type==='fight'||type==='lord'){const u=extra.who?.find(i=>!dead(i)&&i!==extra.victim&&level(i)>=4&&ult[i]<=min&&HEROES[picks[Math.floor(i/5)][i%5]].name!=='Dory');if(u!==undefined){ult[u]=min+2;text+=` ${HEROES[picks[Math.floor(u/5)][u%5]].name} mengeluarkan Ultimate!`}}
+  if(type==='fight'||type==='lord'){const u=extra.who?.find(i=>!dead(i)&&i!==extra.victim&&level(i)>=4&&ult[i]<=min&&HEROES[picks[Math.floor(i/5)][i%5]].name!=='Dora');if(u!==undefined){ult[u]=min+2;text+=` ${HEROES[picks[Math.floor(u/5)][u%5]].name} mengeluarkan Ultimate!`}}
   const st={gold:G.map(Math.round),lv:XP.map((_,i)=>level(i)),dead:back.map((_,i)=>dead(i)?i:-1).filter(i=>i>=0),buff:buff.map((b,i)=>b>min?i:-1).filter(i=>i>=0),form:[tc(0,min),tc(1,min)]};
   events.push({st,min,side,type,text,lane,kills:[...kills],towers:[...towers],...extra})};
  // Turret outer baru bisa jatuh menit 4, inner menit 8, base turret menit 12.
