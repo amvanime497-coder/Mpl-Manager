@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react';
 import Match from './Match';
 import Chat from './Chat';
-import {simulate,Result} from './engine';
-import {HEROES,MAPS,LEAGUES,makeTeams,Team} from './data';
+import {simulate,Result,needFor} from './engine';
+import {HEROES,MAPS,LEAGUES,makeTeams,Team,ACTIVE_MAP} from './data';
 
 export function Cup({title,team,onClose}:{title:string;team:string;onClose:()=>void}){
  return <div role="dialog" aria-label={`${team} juara ${title}`} className="fixed inset-0 z-50 grid place-items-center bg-slate-950/95 overflow-hidden p-4">
@@ -19,16 +19,17 @@ export function draft(){const used:number[]=[];const take=(role?:number)=>{const
 // Tonton satu seri BO3 (laga hari ini). Hasilnya dicatat ke bracket.
 export default function Watch({title,label,teams,onDone,onExit}:{title:string;label:string;teams:Team[];onDone:(games:Result[])=>void;onExit:()=>void}){
  const [games,setGames]=useState<Result[]>([]);
- const [d,setD]=useState(draft),[shown,setShown]=useState(0),[match,setMatch]=useState<Result|null>(null),[mapId,setMapId]=useState(0);
+ const [d,setD]=useState(draft),[shown,setShown]=useState(0),[match,setMatch]=useState<Result|null>(null),[mapId,setMapId]=useState(()=>Math.floor(Math.random()*4));
  const [a,b]=teams;
  useEffect(()=>{if(match||shown>=10)return;const t=setTimeout(()=>setShown(shown+1),700);return()=>clearTimeout(t)},[shown,match]);
  const score=[0,1].map(s=>games.filter(g=>g.winner===s).length);
- const play=()=>{const g=simulate(a,b,d.picks,[1,1]),all=[...games,g];setGames(all);setMapId(MAPS[Math.floor(Math.random()*MAPS.length)].id);
+ const need=needFor(label);
+ const play=()=>{const map=need>2&&games.length?(mapId+1)%4:MAPS[Math.floor(Math.random()*MAPS.length)].id;ACTIVE_MAP.id=map;const g=simulate(a,b,d.picks,[1,1]),all=[...games,g];setGames(all);setMapId(map);
   setMatch({...g,events:g.events.map(e=>({...e,game:all.length})),gameScores:all.map(x=>[x.winner===0?1:0,x.winner===1?1:0])})};
- const after=()=>{setMatch(null);setShown(0);setD(draft());if(Math.max(...score)>=2)onDone(games)};
+ const after=()=>{setMatch(null);setShown(0);setD(draft());if(Math.max(...score)>=need)onDone(games)};
  const names=(side:number)=>d.picks[side].map(h=>HEROES[h].name);
- return <><p className="font-bold text-amber-300 my-2">Penonton: {title}, {label} (BO3)</p>
-  {match?<Match key={games.length+a.name} spectate chat={e=><Chat teams={[a.name,b.name]} event={e}/>} result={match} names={[a.name,b.name]} heroes={[...names(0),...names(1)]} players={[a,b].map(t=>t.players.slice(0,5).map(p=>p.name))} mapId={mapId} tac={[1,1]} onDone={after}/>
+ return <><p className="font-bold text-amber-300 my-2">Penonton: {title}, {label} (BO{need*2-1})</p>
+  {match?<Match key={games.length+a.name} spectate chat={e=><Chat teams={[a.name,b.name]} event={e}/>} result={{...match,need}} names={[a.name,b.name]} heroes={[...names(0),...names(1)]} players={[a,b].map(t=>t.players.slice(0,5).map(p=>p.name))} mapId={mapId} tac={[1,1]} onDone={after}/>
   :<><p className="num text-2xl text-center">{a.name} {score[0]} - {score[1]} {b.name}</p>
    <div className="grid grid-cols-2 gap-2 my-2">{[0,1].map(s=><section key={s} className="panel"><b className={s?'text-rose-400':'text-sky-400'}>{[a,b][s].name}</b><p className="text-xs opacity-70">Ban: {d.bans[s].map(h=>HEROES[h].name).join(', ')}</p>
     {d.picks[s].map((h,i)=><p key={i} className="row">{shown>i*2+s?HEROES[h].name:'Memilih…'}</p>)}</section>)}</div>
