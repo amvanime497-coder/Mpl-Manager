@@ -24,7 +24,7 @@ export default function CoachTab({c,save}:{c:any;save:(c:any)=>void}){
    <p>{ok?'"Permintaan saya sudah dipenuhi, saya mau lanjut."':`"Permintaan saya belum dipenuhi (${reqText(old.req)}). Saya minta gaji ${salary} juta."`}</p>
    <button className="row" onClick={()=>hire(old.id,salary,makeReq(c))}>Perpanjang 1 musim: gaji {salary}, tanda tangan {salary*3} juta</button>
    <button className="row" onClick={()=>set(0,{coachDeal:null},`${COACHES[old.id].name} dilepas`)}>Lepas</button></section>})()}
-  {id===0&&<><div className="flex gap-1">{['ID','PH','MY'].map(r=><button key={r} className={`row justify-center! ${region===r?'sel':''}`} onClick={()=>{setRegion(r);setPick(0)}}>MPL {r}</button>)}</div>
+  {id===0&&<><div className="flex gap-1">{['ID','PH','MY'].map(r=><button key={r} className={`row justify-center! ${region===r?'sel':''}`} onClick={()=>{setRegion(r);setPick(0)}}>MRL {r}</button>)}</div>
    {pick>0&&<section className="panel my-2 text-sm"><b>{k.name}</b><p>"Saya mau bergabung, tapi ada permintaan: {reqText(req)} sebelum kontrak diperpanjang."</p>
     <button className="row" onClick={()=>hire(pick,k.cost,req)}>Setuju: gaji {k.cost}, tanda tangan {k.cost*3} juta</button>
     <button className="row" onClick={()=>hire(pick,k.cost+2,null)}>Tanpa permintaan: gaji {k.cost+2}, tanda tangan {(k.cost+2)*3} juta</button>
