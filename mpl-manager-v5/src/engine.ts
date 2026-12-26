@@ -94,17 +94,20 @@ export function simulate(a:Team,b:Team,picks:number[][]=[],tactic=[0,0],rnd=Math
  kills[w]+=3;kills[e]+=Math.floor(rnd()*2);gold[w]+=2;
  if(w===0){if(has('kill'))kills[0]+=5;if(has('farm')){gold[0]+=3;duration+=3}if(has('base'))duration=Math.max(siegeStart+3,duration-3)}
  add(w,'fight',`WAR PENENTUAN! ${T[w].name} memenangkan team fight dan mulai mengepung ${lanes[l]} lane`,l);
- // Comeback diundi satu kali, saat tim terdesak tinggal maksimal 4 turret.
- let rolled=false,waves=0;
+ // Perlawanan sengit: sekali per game, saat tim terdesak tinggal maksimal 4 turret.
+ // Turret direbut balik satu per satu. Hanya sekitar 10% yang berhasil sampai menang.
+ let waves=0,fought=false;
  while(towers[e]>0){
   min=Math.min(duration-1,min+(waves%2));
-  if(!rolled&&towers[e]<=4){rolled=true;
-   if(rnd()<((a as any).human&&e===0?.2:.08)){[w,e]=[e,w];kills[w]+=4;duration+=4;
-    add(w,'fight',`EPIC COMEBACK! ${T[w].name} memenangkan war di depan base dan berbalik menyerang`,l,{streak:'EPIC COMEBACK',who:both(),victim:e*5+1});continue}}
-  // Tim terdesak tetap melawan: bertahan, menang war, kadang mencuri turret.
-  if(waves%3===2&&rnd()<.6&&towers[e]>1){kills[e]+=1;add(e,'fight',`PERLAWANAN! ${T[e].name} memukul mundur ${T[w].name} di ${lanes[l]} lane`,l,{who:both(),victim:w*5+Math.floor(rnd()*4)});
-   if(towers[w]>2&&rnd()<.35)breakTurret(e);back.fill(0)}
-  else if(waves%3===0)add(e,'farm',`${T[e].name} membersihkan wave dan bertahan di depan turret`,l,{who:both()});
+  if(!fought&&towers[e]<=4){fought=true;
+   const win=rnd()<.1,target=win?towers[w]:Math.min(towers[w]-1,2+Math.floor(rnd()*4));
+   for(let k=0;k<target;k++){min=Math.min(duration-1,min+(k%2));kills[e]+=2;
+    add(e,'fight',`${k?'War sengit':'PERLAWANAN'}! ${T[e].name} menang war dan balik menekan turret ${T[w].name}`,l,{who:both(),victim:w*5+Math.floor(rnd()*4)});
+    const n=events.length;l=breakTurret(e);if(events.length>n)events[n].who=[...five(e),w*5+2,w*5+4];
+    if(k%2===1&&k<target-1){kills[w]+=1;add(w,'fight',`${T[w].name} membalas, war makin sengit di ${lanes[Math.max(0,l)]} lane`,Math.max(0,l),{who:both(),victim:e*5+Math.floor(rnd()*4)})}
+    back.fill(0)}
+   if(win){[w,e]=[e,w];break}
+   kills[w]+=3;add(w,'fight',`${T[e].name} belum cukup kuat! ${T[w].name} memenangkan war dan kembali menyerang`,Math.max(0,l),{who:both(),victim:e*5+1});l=Math.max(0,l)}
   const n=events.length;l=breakTurret(w);if(events.length>n)events[n].who=[...five(w),e*5+2,e*5+4];waves++;
  }
  const star=lineup(w)[Math.floor(rnd()*5)];score[star.name]=(score[star.name]||0)+3;
