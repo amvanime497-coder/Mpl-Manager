@@ -118,7 +118,7 @@ class Field extends Phaser.Scene{
  const obj=e.type==='turtle'||e.type==='lord',front=this.pt(LANES[e.lane],e.side?.35:.65),all=e.type==='fight'||obj||e.type==='base'||e.type==='lordPush'||e.type==='lordDefense';
   this.dots.forEach((d,i)=>{const h=i%5,side=i<5?0:1;let p=this.pt(LANES[[0,1,1,2,1][h]],side?.6:.4);
    if(e.type==='jungle'){if(side===e.side&&h===1){const k=Math.max(0,CAMPS.findIndex(c=>e.text.includes(c[2]))),[cx,cy]=campPos(k,side),camp=this.jungleCamps[side*CAMPS.length+k];p=[cx,cy+12];this.tweens.add({targets:camp,x:cx+3,duration:60/speed,delay:500/speed,yoyo:true,repeat:5,onComplete:()=>{camp.setAlpha(.2);this.time.delayedCall(3000/speed,()=>camp.setAlpha(1))}})}else if(side===e.side){p=[p[0]+(h-2)*5,p[1]+12]}}
-   else if(e.type==='fight'?[[1,2,4],[1,3,4],[0,1,2,4],[1,2,4]][this.tac[side]].includes(h):all||h===1||h===4){const c=obj?this.theme[e.type as 'lord']:e.type==='base'?(e.side?[58,302]:[302,58]):front,a=(side?-.8:2.35)+(h-2)*.55,r=obj?44:30;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
+   else if(e.type==='fight'?([[1,2,4],[1,3,4],[0,1,2,4],[1,2,4]][this.tac[side]]??[0,1,2,4]).includes(h):all||h===1||h===4){const c=obj?this.theme[e.type as 'lord']:e.type==='base'?(e.side?[58,302]:[302,58]):front,a=(side?-.8:2.35)+(h-2)*.55,r=obj?44:30;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
    if(e.who){const L=[0,1,1,2,2];
     if(!e.who.includes(i)){p=h===1?campPos(side?3:0,side):this.pt(LANES[h===4&&e.min>=12?1:L[h]],side?.66:.34)}
     else if(e.type!=='jungle'){const c=obj?this.theme[e.type==='turtle'?'turtle':'lord']:this.pt(LANES[e.lane],e.duel?.5:e.side?.35:.65),a=(side?-.8:2.35)+(h-2)*.45,r=e.duel?13:28;p=[c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r]}
