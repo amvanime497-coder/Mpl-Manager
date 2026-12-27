@@ -35,6 +35,12 @@ const pull=async(email:string)=>{const owner=localStorage.getItem('mpl-owner');i
  else if(hasData()||cloud)await push(collect());
  localStorage.setItem('mpl-owner',email);ready=true};
 
+function Download(){
+ const ua=navigator.userAgent;
+ if(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||document.referrer.startsWith('android-app://'))return null;
+ if(/iPhone|iPad/.test(ua))return <p className="text-sm my-3">Pasang di iPhone: buka di Safari, ketuk Bagikan, lalu “Tambah ke Layar Utama”.</p>;
+ return <div className="text-center my-3"><a className="text-sky-300 underline" href="/mrl-manager.apk" download>Download aplikasi Android (APK)</a></div>}
+
 export default function Account({profile,onProfile}:{profile:Profile|null;onProfile:(p:Profile|null)=>void}){
  const [msg,setMsg]=useState(''),[pending,setPending]=useState<[number,any][]|null>(null),[del,setDel]=useState(false),[busy,setBusy]=useState(false);
  useEffect(loadGsi,[]);
@@ -52,7 +58,7 @@ export default function Account({profile,onProfile}:{profile:Profile|null;onProf
  const status=msg&&<p role="status" className="text-amber-300 my-2">{msg}</p>;
 
  if(!profile)return <div className="text-center py-10"><h1>MRL Manager</h1><p>Masuk dengan Google untuk bermain. Karier Anda otomatis mengikuti akun ini.</p>
-  <button className="btn my-3" disabled={busy} onClick={login}>{busy?'Menghubungkan…':'Masuk dengan Google'}</button>{status}</div>;
+  <button className="btn my-3" disabled={busy} onClick={login}>{busy?'Menghubungkan…':'Masuk dengan Google'}</button><Download/>{status}</div>;
  return <><h2>Akun & data</h2>
   <div className="panel my-2"><b>{profile.name}</b><small className="block">{profile.email}</small>
    <button className="text-sky-300" onClick={logout}>Keluar</button></div>
@@ -62,4 +68,4 @@ export default function Account({profile,onProfile}:{profile:Profile|null;onProf
    {pending&&<div><p>Slot berikut akan ditimpa:</p>{pending.map(([s,d])=><p key={s}>Slot {s}: {d.teams[d.me].name}, musim {d.season}</p>)}
     <button className="btn my-2" onClick={restore}>Timpa dan impor</button><button className="text-sky-300" onClick={()=>setPending(null)}>Batal</button></div>}
    {status}</div>
-  <button className="text-rose-300" disabled={busy} onClick={wipe}>{del?'Ketuk lagi: hapus permanen akun dan semua karier':'Hapus akun dan data'}</button></>}
+  <button className="text-rose-300" disabled={busy} onClick={wipe}>{del?'Ketuk lagi: hapus permanen akun dan semua karier':'Hapus akun dan data'}</button><Download/></>}
