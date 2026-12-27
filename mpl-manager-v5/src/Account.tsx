@@ -1,17 +1,14 @@
 import {useEffect,useState} from 'react';
-import {LEAGUES} from './data';
-import {Crest} from './ui';
-const LANES=['M40 360 V40 H360','M40 360 L360 40','M40 360 H360 V40'];
-const CSS=`.lg{position:fixed;inset:0;z-index:5;overflow:auto;display:flex;padding:24px 16px;background:radial-gradient(circle at 50% 45%,#343b8a,#0d1430 70%)}
-.lg-map{position:fixed;inset:0;width:100%;height:100%;opacity:.55;pointer-events:none}
-.lg-lane{fill:none;stroke:#5b6bd0;stroke-width:10;stroke-opacity:.25}
-.lg-run{fill:none;stroke:#5cc8ff;stroke-width:5;stroke-linecap:round;stroke-dasharray:2 90;animation:lgrun 5s linear infinite}
-.lg-run.red{stroke:#ff6b7a;animation-direction:reverse}
-.lg-base{fill:#5cc8ff;animation:lgpulse 2.4s ease-in-out infinite}.lg-base.red{fill:#ff6b7a}
-.lg-box{position:relative;margin:auto;width:100%;max-width:420px;text-align:center;padding:24px;border-radius:16px;background:#111a3dd9;border:1px solid #ffd97155;box-shadow:0 0 48px #5b6bd066}
-.lg-crest{animation:lgfloat 3s ease-in-out infinite}
-@keyframes lgrun{to{stroke-dashoffset:-460}}@keyframes lgpulse{50%{opacity:.35}}@keyframes lgfloat{50%{transform:translateY(-6px)}}
-@media (prefers-reduced-motion:reduce){.lg *{animation:none!important}}`;
+const CSS=`.lg{position:fixed;inset:0;z-index:5;overflow:auto;display:flex;padding:32px 24px;background:#0d1430}
+.lg-box{margin:auto;width:100%;max-width:360px}
+.lg-box img{width:64px;height:64px;border-radius:14px;margin-bottom:24px}
+.lg-box h1{font-size:3rem;line-height:1;margin:0 0 8px;text-align:left}
+.lg-sub{color:#aab4d8;line-height:1.5}
+.lg-list{margin:28px 0;border-top:1px solid #26305c}
+.lg-list li{padding:12px 0;border-bottom:1px solid #26305c;line-height:1.4}
+.lg-login{width:100%;min-height:52px;border-radius:8px;background:#fff;color:#111827;font-weight:700;font-size:1.05rem}
+.lg-login:hover{background:#e8ecf8}.lg-box button:focus-visible,.lg-box a:focus-visible{outline:2px solid #ffd971;outline-offset:3px}
+.lg-foot{display:block;text-align:center;margin-top:24px;font-size:.85rem;color:#8892b8;text-decoration:underline}`;
 export type Profile={type:'google';name:string;email:string};
 const PKEY='mpl-profile',SLOTS=[1,2,3],key=(s:number)=>'mpl2-save-'+s;
 const CLIENT_ID:string='70552564719-a6j7jisjkt0mp6n1cj2vjci6b55j3gj9.apps.googleusercontent.com';
@@ -52,7 +49,7 @@ function Download(){
  const ua=navigator.userAgent;
  if(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||document.referrer.startsWith('android-app://'))return null;
  if(/iPhone|iPad/.test(ua))return <p className="text-sm my-3">Pasang di iPhone: buka di Safari, ketuk Bagikan, lalu “Tambah ke Layar Utama”.</p>;
- return <div className="text-center my-3"><a className="text-sky-300 underline" href="/mrl-manager.apk" download>Download aplikasi Android (APK)</a></div>}
+ return <a className="block text-center rounded-lg border border-slate-600 py-3 mt-3" href="/mrl-manager.apk" download>Download aplikasi Android</a>}
 
 export default function Account({profile,onProfile}:{profile:Profile|null;onProfile:(p:Profile|null)=>void}){
  const [msg,setMsg]=useState(''),[pending,setPending]=useState<[number,any][]|null>(null),[del,setDel]=useState(false),[busy,setBusy]=useState(false);
@@ -70,13 +67,11 @@ export default function Account({profile,onProfile}:{profile:Profile|null;onProf
  const wipe=()=>{if(!del){setDel(true);return}run(async()=>{ready=false;const id=await cloudId();if(id)await api(DRIVE+'/'+id,{method:'DELETE'});gsi()?.revoke(token);clearSlots();['mpl-synced','mpl-owner','mpl-backup'].forEach(k=>localStorage.removeItem(k));logout()})};
  const status=msg&&<p role="status" className="text-amber-300 my-2">{msg}</p>;
 
- if(!profile)return <div className="lg"><style>{CSS}</style>
-  <svg className="lg-map" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-   {LANES.map((d,i)=><g key={i}><path d={d} className="lg-lane"/><path d={d} className="lg-run" style={{animationDelay:-i*1.3+'s'}}/><path d={d} className="lg-run red" style={{animationDelay:-i*1.7+'s'}}/></g>)}
-   <circle cx="40" cy="360" r="22" className="lg-base"/><circle cx="360" cy="40" r="22" className="lg-base red"/></svg>
-  <div className="lg-box"><div className="flex justify-center gap-2 mb-4">{LEAGUES[0].teams.slice(0,5).map((n,i)=><span key={n} className="lg-crest" style={{animationDelay:i*.25+'s'}}><Crest name={n}/></span>)}</div>
-   <h1 className="!text-6xl">MRL Manager</h1><p>Bangun dinasti Land of Down Anda. Karier otomatis mengikuti akun Google Anda.</p>
-   <button className="btn my-4" disabled={busy} onClick={login}>{busy?'Menghubungkan…':'Masuk dengan Google'}</button><Download/>{status}</div></div>;
+ if(!profile)return <div className="lg"><style>{CSS}</style><div className="lg-box">
+  <img src="/icon-192.png" alt=""/><h1>MRL Manager</h1><p className="lg-sub">Pimpin klub Land of Down Anda dan bangun dinasti juara.</p>
+  <ul className="lg-list"><li>Atur draft, taktik, dan ruang ganti</li><li>Negosiasi sponsor dan bursa transfer</li><li>Karier tersimpan di akun Google Anda</li></ul>
+  <button className="lg-login" disabled={busy} onClick={login}>{busy?'Menghubungkan…':'Masuk dengan Google'}</button>
+  <Download/>{status}<a className="lg-foot" href="/privacy.html" target="_blank" rel="noreferrer">Kebijakan privasi</a></div></div>;
  return <><h2>Akun & data</h2>
   <div className="panel my-2"><b>{profile.name}</b><small className="block">{profile.email}</small>
    <button className="text-sky-300" onClick={logout}>Keluar</button></div>
