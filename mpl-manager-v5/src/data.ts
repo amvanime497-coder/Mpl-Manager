@@ -25,23 +25,23 @@ export type Hero={name:string;role:number;cls:number;power:number};
 const r=(a:number,b:number)=>a+Math.floor(Math.random()*(b-a+1));
 const mplRoster:Record<string,{role:string;name:string;rating:number}[]>= {
  'Team Likuid ID':[
-  {role:'EXP',name:'Aran',rating:84},{role:'Jungler',name:'Kevyn',rating:83},{role:'Mid',name:'Drichal',rating:82},{role:'Gold',name:'Kevan',rating:84},{role:'Roamer',name:'Lyon',rating:82},{role:'Mid',name:'Anavar',rating:78}],
+  {role:'EXP',name:'Aren',rating:84},{role:'Jungler',name:'Kavyn',rating:83},{role:'Mid',name:'Drechal',rating:82},{role:'Gold',name:'Kavan',rating:84},{role:'Roamer',name:'Leon',rating:82},{role:'Mid',name:'Anevar',rating:78}],
  'Natus Vincera':[
-  {role:'EXP',name:'Karas',rating:82},{role:'Jungler',name:'Josua',rating:83},{role:'Mid',name:'Jizay',rating:80},{role:'Gold',name:'Zeon',rating:81},{role:'Roamer',name:'Aphro',rating:82},{role:'EXP',name:'Peb',rating:77},{role:'Jungler',name:'Andoru',rating:81}],
+  {role:'EXP',name:'Keras',rating:82},{role:'Jungler',name:'Jusua',rating:83},{role:'Mid',name:'Jezay',rating:80},{role:'Gold',name:'Zaon',rating:81},{role:'Roamer',name:'Aphru',rating:82},{role:'EXP',name:'Pab',rating:77},{role:'Jungler',name:'Anduru',rating:81}],
  'Alter Eco':[
-  {role:'EXP',name:'Nyno',rating:85},{role:'Jungler',name:'Afan',rating:82},{role:'Mid',name:'Dalvin',rating:81},{role:'Gold',name:'Dingarai',rating:82},{role:'Roamer',name:'Aleksander',rating:82},{role:'Jungler',name:'Reyz',rating:80},{role:'Mid',name:'Halim',rating:78},{role:'Roamer',name:'Ivann',rating:77}],
+  {role:'EXP',name:'Nyna',rating:85},{role:'Jungler',name:'Afen',rating:82},{role:'Mid',name:'Delvin',rating:81},{role:'Gold',name:'Dengarai',rating:82},{role:'Roamer',name:'Alaksander',rating:82},{role:'Jungler',name:'Rayz',rating:80},{role:'Mid',name:'Helim',rating:78},{role:'Roamer',name:'Ivenn',rating:77}],
  'Bigatron by Vitalis':[
-  {role:'EXP',name:'Shogan',rating:86},{role:'Jungler',name:'Nael',rating:87},{role:'Mid',name:'Morenno',rating:86},{role:'Gold',name:'EMEN',rating:88},{role:'Roamer',name:'Fyn',rating:85},{role:'Flex',name:'Migel',rating:79}],
+  {role:'EXP',name:'Shugan',rating:86},{role:'Jungler',name:'Neel',rating:87},{role:'Mid',name:'Murenno',rating:86},{role:'Gold',name:'EMON',rating:88},{role:'Roamer',name:'Fen',rating:85},{role:'Flex',name:'Megel',rating:79}],
  'EVOX':[
-  {role:'EXP',name:'Rendi',rating:83},{role:'Jungler',name:'Albret',rating:87},{role:'Mid',name:'Ryza',rating:82},{role:'Gold',name:'Erlan',rating:84},{role:'Roamer',name:'Muiza',rating:83},{role:'EXP',name:'Vhel',rating:78},{role:'Mid',name:'DryanW',rating:79}],
+  {role:'EXP',name:'Randi',rating:83},{role:'Jungler',name:'Albrat',rating:87},{role:'Mid',name:'Rezah',rating:82},{role:'Gold',name:'Erlen',rating:84},{role:'Roamer',name:'Moiza',rating:83},{role:'EXP',name:'Vhal',rating:78},{role:'Mid',name:'DreanW',rating:79}],
  'ONIX':[
-  {role:'EXP',name:'Lutpyi',rating:87},{role:'Jungler',name:'Kywri',rating:91},{role:'Mid',name:'S E N Z',rating:89},{role:'Gold',name:'Kelar',rating:90},{role:'Roamer',name:'Kiboi',rating:88},{role:'Roamer',name:'Samwel',rating:79},{role:'Mid',name:'Kilua',rating:78}],
+  {role:'EXP',name:'Lotpyi',rating:87},{role:'Jungler',name:'Kywri',rating:91},{role:'Mid',name:'S O N Z',rating:89},{role:'Gold',name:'Kalar',rating:90},{role:'Roamer',name:'Keboi',rating:88},{role:'Roamer',name:'Semwel',rating:79},{role:'Mid',name:'Kelua',rating:78}],
  'Dewa Unite Esports':[
-  {role:'EXP',name:'QIUN',rating:83},{role:'Jungler',name:'Hazlei',rating:83},{role:'Mid',name:'Okta',rating:82},{role:'Gold',name:'Maybi',rating:84},{role:'Roamer',name:'Itoshi Kaisu',rating:83},{role:'Roamer',name:'Shany',rating:78},{role:'Flex',name:'RuL Gud',rating:77}],
+  {role:'EXP',name:'QEUN',rating:83},{role:'Jungler',name:'Hezlei',rating:83},{role:'Mid',name:'Okte',rating:82},{role:'Gold',name:'Meybi',rating:84},{role:'Roamer',name:'Itushi Kaisu',rating:83},{role:'Roamer',name:'Sheny',rating:78},{role:'Flex',name:'RoL Gud',rating:77}],
  'RRK Hosi':[
-  {role:'EXP',name:'Linch',rating:82},{role:'Jungler',name:'Demonkyte',rating:88},{role:'Mid',name:'Rynz',rating:83},{role:'Gold',name:'Kuroki',rating:82},{role:'Roamer',name:'Idong',rating:83},{role:'Mid',name:'Klay',rating:81},{role:'Jungler',name:'Josua',rating:78},{role:'Gold',name:'Artur',rating:78},{role:'Gold',name:'Habiel',rating:77},{role:'Roamer',name:'Excelent99',rating:77}],
+  {role:'EXP',name:'Lench',rating:82},{role:'Jungler',name:'Damonkyte',rating:88},{role:'Mid',name:'Ranz',rating:83},{role:'Gold',name:'Koroki',rating:82},{role:'Roamer',name:'Idung',rating:83},{role:'Mid',name:'Kley',rating:81},{role:'Jungler',name:'Jusua',rating:78},{role:'Gold',name:'Artor',rating:78},{role:'Gold',name:'Hebiel',rating:77},{role:'Roamer',name:'Excalent99',rating:77}],
  'Geek Fun ID':[
-  {role:'EXP',name:'Marsal',rating:83},{role:'Jungler',name:'Nizara',rating:82},{role:'Mid',name:'A B O I',rating:85},{role:'Gold',name:'KenzySky',rating:83},{role:'Roamer',name:'Frenzi',rating:81},{role:'EXP',name:'Febry',rating:77},{role:'Jungler',name:'Maykid',rating:78},{role:'Roamer',name:'AudiTzy',rating:79}]
+  {role:'EXP',name:'Mersal',rating:83},{role:'Jungler',name:'Nezara',rating:82},{role:'Mid',name:'E B O I',rating:85},{role:'Gold',name:'KanzySky',rating:83},{role:'Roamer',name:'Franzi',rating:81},{role:'EXP',name:'Fabry',rating:77},{role:'Jungler',name:'Meykid',rating:78},{role:'Roamer',name:'AodiTzy',rating:79}]
 };
 export const makePlayer=(name:string,role:string,base:number):Player=>{const v=(d:number)=>Math.max(55,Math.min(96,base+d));return {name,role,mech:v(r(-2,3)),sense:v(r(-3,3)),team:v(r(-2,2)),cons:v(r(-3,2)),mental:v(r(-2,3)),comm:v(r(-2,2)),xp:v(r(-4,2)),pot:Math.min(97,base+r(3,9)),age:r(18,27),years:r(1,5),salary:Math.max(4,Math.round((base-55)/3)),cond:92,morale:72}};
 // Nama fiktif untuk tim atau posisi cadangan yang rosternya belum terverifikasi.
