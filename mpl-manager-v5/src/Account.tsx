@@ -1,14 +1,21 @@
 import {useEffect,useState} from 'react';
-const CSS=`.lg{position:fixed;inset:0;z-index:5;overflow:auto;display:flex;padding:32px 24px;background:#0d1430}
-.lg-box{margin:auto;width:100%;max-width:360px}
-.lg-box img{width:64px;height:64px;border-radius:14px;margin-bottom:24px}
-.lg-box h1{font-size:3rem;line-height:1;margin:0 0 8px;text-align:left}
-.lg-sub{color:#aab4d8;line-height:1.5}
-.lg-list{margin:28px 0;border-top:1px solid #26305c}
-.lg-list li{padding:12px 0;border-bottom:1px solid #26305c;line-height:1.4}
-.lg-login{width:100%;min-height:52px;border-radius:8px;background:#fff;color:#111827;font-weight:700;font-size:1.05rem}
-.lg-login:hover{background:#e8ecf8}.lg-box button:focus-visible,.lg-box a:focus-visible{outline:2px solid #ffd971;outline-offset:3px}
-.lg-foot{display:block;text-align:center;margin-top:24px;font-size:.85rem;color:#8892b8;text-decoration:underline}`;
+import {LEAGUES} from './data';
+import {Crest} from './ui';
+const FITUR=[['Draft dan taktik','Pilih hero, ban, dan strategi tiap laga.'],['Ruang ganti','Jawaban Anda berdampak di pertandingan.'],['Sponsor dan transfer','Kelola uang klub dan bangun skuad.'],['Panggung dunia','Tembus playoff, lalu turnamen internasional.']];
+const CSS=`.lg{position:fixed;inset:0;z-index:5;overflow:auto;display:flex;padding:32px 20px;background:linear-gradient(160deg,#1b2458,#0d1430 55%)}
+.lg-box{margin:auto;width:100%;max-width:420px;display:grid;gap:28px}
+@media(min-width:900px){.lg-box{max-width:920px;grid-template-columns:1fr 1fr;gap:64px;align-items:center}}
+.lg-box img{width:72px;height:72px;border-radius:16px;margin-bottom:20px}
+.lg-box h1{font-size:3.5rem;line-height:1;margin:0 0 10px;text-align:left}
+.lg-sub{color:#b8c1e3;line-height:1.5;margin-bottom:24px}
+.lg-num{display:flex;gap:32px;margin-top:28px}.lg-num b{display:block;font:600 2.2rem Teko,sans-serif;color:#ffd971;line-height:1}.lg-num span{font-size:.85rem;color:#8f99c2}
+.lg-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lg-grid div{background:#17204a;border:1px solid #2b3668;border-radius:10px;padding:14px}
+.lg-grid b{display:block;margin-bottom:6px;line-height:1.2}.lg-grid small{color:#aab4d8;line-height:1.4;display:block}
+.lg-clubs{margin-top:20px;padding:16px;border:1px solid #2b3668;border-radius:10px}.lg-clubs>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:12px}
+.lg-login{width:100%;min-height:52px;border-radius:8px;background:#ffd971;color:#1d1500;font-weight:700;font-size:1.1rem}
+.lg-login:hover{background:#ffe39a}.lg-box button:focus-visible,.lg-box a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.lg-foot{display:block;text-align:center;margin-top:20px;font-size:.85rem;color:#8892b8;text-decoration:underline}`;
 export type Profile={type:'google';name:string;email:string};
 const PKEY='mpl-profile',SLOTS=[1,2,3],key=(s:number)=>'mpl2-save-'+s;
 const CLIENT_ID:string='70552564719-a6j7jisjkt0mp6n1cj2vjci6b55j3gj9.apps.googleusercontent.com';
@@ -68,10 +75,12 @@ export default function Account({profile,onProfile}:{profile:Profile|null;onProf
  const status=msg&&<p role="status" className="text-amber-300 my-2">{msg}</p>;
 
  if(!profile)return <div className="lg"><style>{CSS}</style><div className="lg-box">
-  <img src="/icon-192.png" alt=""/><h1>MRL Manager</h1><p className="lg-sub">Pimpin klub Land of Down Anda dan bangun dinasti juara.</p>
-  <ul className="lg-list"><li>Atur draft, taktik, dan ruang ganti</li><li>Negosiasi sponsor dan bursa transfer</li><li>Karier tersimpan di akun Google Anda</li></ul>
-  <button className="lg-login" disabled={busy} onClick={login}>{busy?'Menghubungkan…':'Masuk dengan Google'}</button>
-  <Download/>{status}<a className="lg-foot" href="/privacy.html" target="_blank" rel="noreferrer">Kebijakan privasi</a></div></div>;
+  <div><img src="/icon-192.png" alt=""/><h1>MRL Manager</h1><p className="lg-sub">Pimpin klub Land of Down Anda, atur setiap keputusan, dan bangun dinasti juara.</p>
+   <button className="lg-login" disabled={busy} onClick={login}>{busy?'Menghubungkan…':'Masuk dengan Google'}</button><Download/>{status}
+   <div className="lg-num"><p><b>{LEAGUES.length}</b><span>Liga</span></p><p><b>{LEAGUES.reduce((n,l)=>n+l.teams.length,0)}</b><span>Klub</span></p><p><b>3</b><span>Slot karier</span></p></div></div>
+  <div><div className="lg-grid">{FITUR.map(([t,d])=><div key={t}><b>{t}</b><small>{d}</small></div>)}</div>
+   <div className="lg-clubs"><b>Pilih klub Anda</b><div>{LEAGUES[0].teams.slice(0,6).map(n=><Crest key={n} name={n} size={40}/>)}</div></div>
+   <a className="lg-foot" href="/privacy.html" target="_blank" rel="noreferrer">Kebijakan privasi</a></div></div></div>;
  return <><h2>Akun & data</h2>
   <div className="panel my-2"><b>{profile.name}</b><small className="block">{profile.email}</small>
    <button className="text-sky-300" onClick={logout}>Keluar</button></div>
