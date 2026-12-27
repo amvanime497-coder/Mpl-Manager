@@ -1,4 +1,17 @@
 import {useEffect,useState} from 'react';
+import {LEAGUES} from './data';
+import {Crest} from './ui';
+const LANES=['M40 360 V40 H360','M40 360 L360 40','M40 360 H360 V40'];
+const CSS=`.lg{position:fixed;inset:0;z-index:5;overflow:auto;display:flex;padding:24px 16px;background:radial-gradient(circle at 50% 45%,#343b8a,#0d1430 70%)}
+.lg-map{position:fixed;inset:0;width:100%;height:100%;opacity:.55;pointer-events:none}
+.lg-lane{fill:none;stroke:#5b6bd0;stroke-width:10;stroke-opacity:.25}
+.lg-run{fill:none;stroke:#5cc8ff;stroke-width:5;stroke-linecap:round;stroke-dasharray:2 90;animation:lgrun 5s linear infinite}
+.lg-run.red{stroke:#ff6b7a;animation-direction:reverse}
+.lg-base{fill:#5cc8ff;animation:lgpulse 2.4s ease-in-out infinite}.lg-base.red{fill:#ff6b7a}
+.lg-box{position:relative;margin:auto;width:100%;max-width:420px;text-align:center;padding:24px;border-radius:16px;background:#111a3dd9;border:1px solid #ffd97155;box-shadow:0 0 48px #5b6bd066}
+.lg-crest{animation:lgfloat 3s ease-in-out infinite}
+@keyframes lgrun{to{stroke-dashoffset:-460}}@keyframes lgpulse{50%{opacity:.35}}@keyframes lgfloat{50%{transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.lg *{animation:none!important}}`;
 export type Profile={type:'google';name:string;email:string};
 const PKEY='mpl-profile',SLOTS=[1,2,3],key=(s:number)=>'mpl2-save-'+s;
 const CLIENT_ID:string='70552564719-a6j7jisjkt0mp6n1cj2vjci6b55j3gj9.apps.googleusercontent.com';
@@ -57,8 +70,13 @@ export default function Account({profile,onProfile}:{profile:Profile|null;onProf
  const wipe=()=>{if(!del){setDel(true);return}run(async()=>{ready=false;const id=await cloudId();if(id)await api(DRIVE+'/'+id,{method:'DELETE'});gsi()?.revoke(token);clearSlots();['mpl-synced','mpl-owner','mpl-backup'].forEach(k=>localStorage.removeItem(k));logout()})};
  const status=msg&&<p role="status" className="text-amber-300 my-2">{msg}</p>;
 
- if(!profile)return <div className="text-center py-10"><h1>MRL Manager</h1><p>Masuk dengan Google untuk bermain. Karier Anda otomatis mengikuti akun ini.</p>
-  <button className="btn my-3" disabled={busy} onClick={login}>{busy?'Menghubungkan…':'Masuk dengan Google'}</button><Download/>{status}</div>;
+ if(!profile)return <div className="lg"><style>{CSS}</style>
+  <svg className="lg-map" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+   {LANES.map((d,i)=><g key={i}><path d={d} className="lg-lane"/><path d={d} className="lg-run" style={{animationDelay:-i*1.3+'s'}}/><path d={d} className="lg-run red" style={{animationDelay:-i*1.7+'s'}}/></g>)}
+   <circle cx="40" cy="360" r="22" className="lg-base"/><circle cx="360" cy="40" r="22" className="lg-base red"/></svg>
+  <div className="lg-box"><div className="flex justify-center gap-2 mb-4">{LEAGUES[0].teams.slice(0,5).map((n,i)=><span key={n} className="lg-crest" style={{animationDelay:i*.25+'s'}}><Crest name={n}/></span>)}</div>
+   <h1 className="!text-6xl">MRL Manager</h1><p>Bangun dinasti Land of Down Anda. Karier otomatis mengikuti akun Google Anda.</p>
+   <button className="btn my-4" disabled={busy} onClick={login}>{busy?'Menghubungkan…':'Masuk dengan Google'}</button><Download/>{status}</div></div>;
  return <><h2>Akun & data</h2>
   <div className="panel my-2"><b>{profile.name}</b><small className="block">{profile.email}</small>
    <button className="text-sky-300" onClick={logout}>Keluar</button></div>
