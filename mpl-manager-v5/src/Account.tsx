@@ -13,8 +13,8 @@ const CSS=`.lg{position:fixed;inset:0;z-index:5;overflow:auto;display:flex;paddi
 .lg-grid div{background:#17204a;border:1px solid #2b3668;border-radius:10px;padding:14px}
 .lg-grid b{display:block;margin-bottom:6px;line-height:1.2}.lg-grid small{color:#aab4d8;line-height:1.4;display:block}
 .lg-clubs{margin-top:20px;padding:16px;border:1px solid #2b3668;border-radius:10px}.lg-clubs>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:12px}
-.lg-login{width:100%;min-height:52px;border-radius:8px;background:#ffd971;color:#1d1500;font-weight:700;font-size:1.1rem}
-.lg-login:hover{background:#ffe39a}.lg-box button:focus-visible,.lg-box a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.lg-login{width:100%;min-height:52px;border-radius:8px;background:#fff;color:#1f1f1f;font-weight:700;font-size:1.1rem}
+.lg-login:hover{background:#e8ecf8}.lg-box button:focus-visible,.lg-box a:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .lg-foot{display:block;text-align:center;margin-top:20px;font-size:.85rem;color:#8892b8;text-decoration:underline}`;
 export type Profile={type:'google';name:string;email:string};
 const PKEY='mpl-profile',SLOTS=[1,2,3],key=(s:number)=>'mpl2-save-'+s;
