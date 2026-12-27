@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 export type Profile={type:'google';name:string;email:string};
 const PKEY='mpl-profile',SLOTS=[1,2,3],key=(s:number)=>'mpl2-save-'+s;
-const CLIENT_ID:string|undefined=(import.meta as any).env.VITE_GOOGLE_CLIENT_ID;
+const CLIENT_ID:string='70552564719-a6j7jisjkt0mp6n1cj2vjci6b55j3gj9.apps.googleusercontent.com';
 const DRIVE='https://www.googleapis.com/drive/v3/files',SCOPE='https://www.googleapis.com/auth/drive.appdata';
 export const getProfile=():Profile|null=>{try{const p=JSON.parse(localStorage.getItem(PKEY)!);return p?.type==='google'?p:null}catch{return null}};
 const gsi=()=>(window as any).google?.accounts.oauth2;
