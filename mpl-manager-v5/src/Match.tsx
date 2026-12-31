@@ -1,4 +1,4 @@
-import {paint} from './art';
+import {paint,loadFace} from './art';
 import {HEROES} from './data';
 import {useEffect,useRef,useState} from 'react';
 import Phaser from 'phaser';
@@ -76,7 +76,7 @@ class Field extends Phaser.Scene{
   if(!d.getData('ch')){const ring=this.add.circle(0,0,14).setStrokeStyle(3,0x45c4ff);d.add(ring);d.setData('ring',ring).setData('ch',time);
    this.tweens.add({targets:ring,scale:.4,duration:3000/this.spd})}
   else if(time-d.getData('ch')>=3000/this.spd){d.setPosition(bx,by);done()}}
- tex(n:string){if(!this.textures.exists(n))this.textures.addCanvas(n,paint(n));return n}
+ tex(n:string){if(!this.textures.exists(n)){const t=this.textures.addCanvas(n,paint(n));loadFace(n,()=>t?.refresh())}return n}
  clock=0;fx?:Phaser.GameObjects.Graphics;
  mapFx(t:number){const g=this.fx??=this.add.graphics().setDepth(1),m=this.clock/60,on=(d:number)=>m>=3&&this.clock%180<d;g.clear();
   if(this.mapId===0&&on(30))for(let i=0;i<30;i++)g.fillStyle(0xff5a1f,.6).fillCircle((i*97)%360,360-(t/8+i*53)%360,3+i%4);
