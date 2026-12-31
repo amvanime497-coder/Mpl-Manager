@@ -1,3 +1,4 @@
+import {FACE} from './faceMap';
 // Portrait 2D gaya anime, orisinal, digambar di perangkat.
 import {HEROES} from './data';
 const C=new Map<string,HTMLCanvasElement>(),U=new Map<string,string>();
@@ -66,3 +67,11 @@ export function paint(n:string){let c=C.get(n);if(c)return c;c=document.createEl
  const vg=g.createRadialGradient(120,140,80,120,150,200);vg.addColorStop(0,'transparent');vg.addColorStop(1,'#000a');g.fillStyle=vg;g.fillRect(0,0,240,300);
  C.set(n,c);return c}
 export const artUrl=(n:string)=>{let u=U.get(n);if(!u)U.set(n,u=paint(n).toDataURL('image/webp',.88));return u};
+
+// Gambar sendiri di public/faces/<nama-hero>.(webp|png|jpg|svg)
+const EXT=['webp','png','jpg','svg'];
+export const faceUrls=(n:string)=>[...(FACE[n]?[`/faces/${FACE[n]}`]:[]),...EXT.map(e=>`/faces/${n.toLowerCase().replace(/[^a-z0-9]+/g,'-')}.${e}`)];
+export function loadFace(n:string,done:()=>void){const urls=faceUrls(n),img=new Image();let i=0;
+ img.onload=()=>{const c=paint(n),g=c.getContext('2d')!,s=Math.max(c.width/img.width,c.height/img.height),w=img.width*s,h=img.height*s;
+  g.clearRect(0,0,c.width,c.height);g.drawImage(img,(c.width-w)/2,(c.height-h)/2,w,h);done()};
+ img.onerror=()=>{if(++i<urls.length)img.src=urls[i]};img.src=urls[0]}
