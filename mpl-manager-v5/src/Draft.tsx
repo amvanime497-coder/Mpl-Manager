@@ -1,4 +1,4 @@
-import {artUrl} from './art';
+import {artUrl,faceUrls} from './art';
 import {useEffect,useMemo,useState} from 'react';
 import {HEROES,Team} from './data';
 import {TACTICS} from './engine';
@@ -14,6 +14,7 @@ import {PLAN,STYLE,FOCUS,GOLDPLAN,LANES5,aiScore,arrange,warnings,laneFit} from 
 function HeroPortrait({name}:{name:string}){
  return <div className="relative w-full aspect-[4/5] overflow-hidden rounded-lg border border-amber-500/60">
   <img src={artUrl(name)} alt={name} className="w-full h-full object-cover"/>
+  <img key={name} src={faceUrls(name)[0]} alt="" className="absolute inset-0 w-full h-full object-cover" onError={e=>{const el=e.currentTarget,u=faceUrls(name),i=Number(el.dataset.i??0)+1;if(i<u.length){el.dataset.i=String(i);el.src=u[i]}else el.style.display='none'}}/>
   <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/95 to-transparent pointer-events-none"/>
   <span className="absolute bottom-1 left-1 right-1 text-center text-[11px] font-extrabold leading-tight drop-shadow">{name}</span>
  </div>
